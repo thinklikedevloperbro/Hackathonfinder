@@ -42,7 +42,7 @@ verification: {
 3. Repeat for the highest-value pages: `/hackathons`, `/online-hackathons`, `/free-hackathons`, `/hackathons-with-prizes`, `/beginner-friendly-hackathons`, `/closing-soon`.
 4. Open **Page indexing** after 48–72 hours. A page is only eligible to earn impressions once it is *Indexed*, not merely *Discovered*.
 
-The app's middleware used to count `Google-InspectionTool`, `ChatGPT-User`, `Claude-User` and `Perplexity-User` as anonymous visitors and could redirect them after five hackathon detail pages. It now exempts all of them, so URL Inspection and AI answer engines see the real page.
+The app no longer limits anonymous hackathon detail views. The old five-page limit redirected real visitors to `/login` mid-browse, which looked like the listing had failed to open. URL Inspection and AI answer engines now see the same public page as everyone else.
 
 ## 4. Run the deploy check
 

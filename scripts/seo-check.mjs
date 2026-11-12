@@ -177,6 +177,20 @@ async function main() {
     ? pass('Sampled detail descriptions are unique', `${descriptions.size} pages`)
     : fail('Sampled detail descriptions are unique', duplicates.map(([, paths]) => paths.join(', ')).join(' | '));
 
+  // 10. The old anonymous five-page limit redirected visitors to /login. A cookie
+  //     already at the limit must still open detail pages.
+  const blocked = [];
+  for (const path of detailPaths.slice(0, 6)) {
+    const res = await fetch(`${base}${path}`, {
+      redirect: 'manual',
+      headers: { 'user-agent': 'HackathonFinderSeoCheck/1.0', cookie: 'hf_free_hackathon_pages=5' },
+    });
+    if (res.status !== 200) blocked.push(`${path} -> ${res.status}`);
+  }
+  blocked.length === 0
+    ? pass('Anonymous detail pages are not paywalled', `${Math.min(6, detailPaths.length)} pages`)
+    : fail('Anonymous detail pages are not paywalled', blocked.join(', '));
+
   for (const c of checks) console.log(`${c.ok ? 'PASS' : c.optional ? 'WARN' : 'FAIL'}  ${c.name}${c.detail ? `\n      ${c.detail}` : ''}`);
   const failed = checks.filter((c) => !c.ok && !c.optional).length;
   console.log(`\n${checks.filter((c) => c.ok).length}/${checks.filter((c) => !c.optional).length} checks passed.`);
