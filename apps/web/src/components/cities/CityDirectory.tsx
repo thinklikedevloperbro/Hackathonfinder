@@ -113,7 +113,7 @@ function OnlineCard({ events }: { events: HackathonView[] }) {
         </span>
         <div className="min-w-0">
           <h3 className="text-lg font-bold leading-snug">
-            <Link href="/hackathons?city=online" className="hover:underline">
+            <Link href="/online-hackathons" className="hover:underline">
               Online
             </Link>
           </h3>
@@ -143,7 +143,7 @@ function OnlineCard({ events }: { events: HackathonView[] }) {
       )}
       <div className="mt-auto pt-4">
         <Link
-          href="/hackathons?city=online"
+          href="/online-hackathons"
           className="inline-flex items-center gap-1 border-t border-ink/10 pt-3 font-display text-[15px] font-bold uppercase tracking-[0.05em] text-ink underline decoration-board decoration-2 underline-offset-4 hover:text-accent"
         >
           See online events

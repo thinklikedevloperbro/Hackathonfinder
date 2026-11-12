@@ -13,13 +13,20 @@ export const revalidate = 3600;
  * The last time the hand-written pages changed. A fixed date is more useful to
  * crawlers than stamping every static page with the current time on each request.
  */
-const SITE_UPDATED = new Date('2026-11-06T00:00:00+05:30');
+const SITE_UPDATED = new Date('2026-11-12T00:00:00+05:30');
 
 type Entry = MetadataRoute.Sitemap[number];
 
 const STATIC: { path: string; priority: number; changeFrequency: Entry['changeFrequency'] }[] = [
   { path: '/', priority: 1, changeFrequency: 'daily' },
   { path: '/hackathons', priority: 0.95, changeFrequency: 'daily' },
+  { path: '/online-hackathons', priority: 0.9, changeFrequency: 'daily' },
+  { path: '/in-person-hackathons', priority: 0.9, changeFrequency: 'daily' },
+  { path: '/closing-soon', priority: 0.9, changeFrequency: 'daily' },
+  { path: '/new-hackathons', priority: 0.85, changeFrequency: 'daily' },
+  { path: '/free-hackathons', priority: 0.85, changeFrequency: 'daily' },
+  { path: '/hackathons-with-prizes', priority: 0.85, changeFrequency: 'daily' },
+  { path: '/beginner-friendly-hackathons', priority: 0.8, changeFrequency: 'daily' },
   { path: '/near-me', priority: 0.9, changeFrequency: 'daily' },
   { path: '/cities', priority: 0.85, changeFrequency: 'daily' },
   { path: '/calendar', priority: 0.8, changeFrequency: 'daily' },

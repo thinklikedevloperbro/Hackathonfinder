@@ -63,7 +63,7 @@ export const seoBlogPosts: BlogPost[] = [
 <li><strong>Mentorship and incubation.</strong> Calls, workspace or a place in a programme, which suits teams that want to continue.</li>
 <li><strong>Certificates and swag.</strong> Nice for a resume line and a photo, but not a reason on their own.</li>
 </ul>
-<p>If cash is what matters to you, filter for <a href="/hackathons?prize=50000">hackathons with a prize pool of ₹50,000 or more</a> and sort by prize. Just remember that the listed pool is the total, not what one team takes home.</p>
+<p>If cash is what matters to you, open the <a href="/hackathons-with-prizes">hackathons with prizes</a> page and sort by the highest pool. Just remember that the listed pool is the total, not what one team takes home.</p>
 <h2>How the prize gets split</h2>
 <p>Three things decide what you actually receive:</p>
 <ol>

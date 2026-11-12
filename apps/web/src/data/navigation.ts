@@ -1,7 +1,9 @@
 import {
+  BadgeIndianRupee,
   BookOpen,
   CalendarDays,
   Flame,
+  Globe2,
   Info,
   LayoutGrid,
   Map,
@@ -9,6 +11,7 @@ import {
   Megaphone,
   MessagesSquare,
   Newspaper,
+  Sprout,
   Trophy,
   Users,
   type LucideIcon,
@@ -33,9 +36,12 @@ export const NAV_HACKATHONS: NavGroup = {
   items: [
     { label: 'All hackathons', href: '/hackathons', description: 'Every open event, with every filter', icon: LayoutGrid },
     { label: 'Near me', href: '/near-me', description: 'The closest ones first, by GPS or city', icon: MapPin },
+    { label: 'Online', href: '/online-hackathons', description: 'Join from anywhere, no travel', icon: Globe2 },
+    { label: 'Free', href: '/free-hackathons', description: 'No entry fee, open to students', icon: BadgeIndianRupee },
+    { label: 'For beginners', href: '/beginner-friendly-hackathons', description: 'First-timers welcome, with mentors', icon: Sprout },
     { label: 'Cities', href: '/cities', description: 'Shortlist hackathons city by city', icon: Map },
     { label: 'Calendar', href: '/calendar', description: 'What’s on, day by day', icon: CalendarDays },
-    { label: 'Closing soon', href: '/hackathons?status=closing-soon', description: 'Deadlines in the next 3 days', icon: Flame },
+    { label: 'Closing soon', href: '/closing-soon', description: 'Deadlines in the next few days', icon: Flame },
   ],
 };
 

@@ -19,7 +19,8 @@ import { blogPosts } from '@/data/blogData';
 import { newsPosts } from '@/data/newsData';
 import { getCommunityStats, shownCount } from '@/server/communityStats';
 import { getHackathons } from '@/server/hackathons';
-import { itemListJsonLd, JsonLd } from '@/lib/seo';
+import SeoContent from '@/components/seo/SeoContent';
+import { faqJsonLd, itemListJsonLd, JsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
 
@@ -27,7 +28,43 @@ export const metadata: Metadata = { alternates: { canonical: '/' } };
 // render time, and the departures board counts down live in the browser.
 export const revalidate = 300;
 
-const TAB_SIZE = 8;
+// Four cards fill one desktop row and the phone view already hides the rest. Keeping
+// the pre-rendered grids small keeps the HTML (and its RSC payload) lean.
+const TAB_SIZE = 4;
+
+/**
+ * The homepage's own answer block. It gives search and AI answer engines a direct,
+ * quotable explanation of what the site does, and puts the H1's exact words
+ * ("find hackathons online and near you") into the body text.
+ */
+const HOME_FAQ = [
+  {
+    q: 'How do I find hackathons near me?',
+    a: 'Open the near me page and share your location or pick your city. In-person events are sorted nearest first, followed by online events you can join from anywhere. The city pages list every open event in Delhi NCR, Mumbai, Bengaluru, Hyderabad, Pune, Chennai and more.',
+  },
+  {
+    q: 'Are the hackathons on HackathonFinder free to enter?',
+    a: 'Many are. Every listing shows the entry fee before you register, and the free hackathons page collects events with no entry fee. Some events charge a small fee, and some are free but do not cover travel or stay.',
+  },
+  {
+    q: 'Where do the listings come from?',
+    a: 'HackathonFinder gathers hackathons, ideathons and coding competitions from Unstop, Devfolio, Devpost, MLH and organizer pages. Listings are checked twice a day, and every card links to the official registration page.',
+  },
+  {
+    q: 'Can beginners join a hackathon?',
+    a: 'Yes. The beginner-friendly hackathons page shows events that welcome first-timers, usually with mentors, workshops and judging that rewards learning. A first event is a good place to learn to scope, build and pitch a small project.',
+  },
+];
+
+const HOME_COPY = {
+  title: 'Find hackathons online and near you',
+  paragraphs: [
+    'HackathonFinder is a free hackathon aggregator for students and early-career builders. It helps you find hackathons online and near you, from Unstop, Devfolio, Devpost, MLH and organizer pages, and puts every open event in one searchable list. You can filter by city, theme, date, team size, entry fee and prize instead of checking five platforms by hand.',
+    'Every listing shows the registration deadline, the mode (online, offline or hybrid), the team size and the prize on record, and links to the official page. New events are added twice a day, and events that have stopped taking registrations are marked so you do not waste time on a closed form. Searching and saving events is free.',
+    'If you are new to hackathons, start with the beginner-friendly events or the free online hackathons, then read the first-timer guide before you register. If you already know what you want, go straight to the online hackathons, the in-person events near you, the biggest prize pools, or the deadlines closing this week.',
+  ],
+  faqs: HOME_FAQ,
+};
 
 /** "1,240 discussions"; nothing when the count isn't shown. Counts here are always 3 or more, so always plural. */
 const countLabel = (n: number | undefined, noun: string) => (n === undefined ? undefined : `${n.toLocaleString('en-US')} ${noun}`);
@@ -91,10 +128,10 @@ export default async function HomePage() {
   const [{ items, nowIso }, community] = await Promise.all([getHackathons(), getCommunityStats()]);
   const now = Date.parse(nowIso);
   const open = openOnly(items);
-  // The departures board: the next deadlines, four pages of six.
+  // The departures board: the next deadlines, two pages of six.
   const departures: Departure[] = [...open]
     .sort(byDeadline)
-    .slice(0, 24)
+    .slice(0, 12)
     .map((h) => ({ slug: h.slug, title: h.title, gate: placeName(h), deadline: h.registrationDeadline }));
 
   // Live numbers only; nothing here is estimated.
@@ -117,11 +154,11 @@ export default async function HomePage() {
   const inPerson = open.filter((h) => h.mode !== 'online');
   const topPrizes = open.filter((h) => plausiblePrize(h) > 0).sort((a, b) => plausiblePrize(b) - plausiblePrize(a));
   const tabs: DiscoveryTab[] = [
-    { id: 'closing', label: 'Closing soon', count: open.length, href: '/hackathons', list: [...open].sort(byDeadline) },
-    { id: 'new', label: 'Newly added', count: newest.length, href: '/hackathons?sort=newest', list: newest },
-    { id: 'online', label: 'Online', count: online.length, href: '/hackathons?mode=online', list: online },
-    { id: 'in-person', label: 'In person', count: inPerson.length, href: '/hackathons?mode=offline,hybrid', list: inPerson },
-    { id: 'prizes', label: 'Top prizes', count: topPrizes.length, href: '/hackathons?sort=prize', list: topPrizes },
+    { id: 'closing', label: 'Closing soon', count: open.length, href: '/closing-soon', list: [...open].sort(byDeadline) },
+    { id: 'new', label: 'Newly added', count: newest.length, href: '/new-hackathons', list: newest },
+    { id: 'online', label: 'Online', count: online.length, href: '/online-hackathons', list: online },
+    { id: 'in-person', label: 'In person', count: inPerson.length, href: '/in-person-hackathons', list: inPerson },
+    { id: 'prizes', label: 'Top prizes', count: topPrizes.length, href: '/hackathons-with-prizes', list: topPrizes },
   ]
     .filter((t) => t.list.length > 0)
     .map(({ list, ...t }) => ({ ...t, content: <Grid items={list.slice(0, TAB_SIZE)} /> }));
@@ -152,6 +189,7 @@ export default async function HomePage() {
   return (
     <>
       {open.length > 0 && <JsonLd data={itemListJsonLd('Upcoming hackathons', open)} />}
+      <JsonLd data={faqJsonLd(HOME_FAQ)} />
       <Navbar />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {/* Hero: the station at night (data-theme flips the colour tokens inside it). */}
@@ -172,7 +210,7 @@ export default async function HomePage() {
             <div className="max-w-4xl">
               {open.length > 0 && (
                 <Link
-                  href="/hackathons?status=closing-soon"
+                  href="/closing-soon"
                   className="mb-5 inline-flex items-center gap-2.5 sm:mb-7 rounded-md border border-ink/15 bg-ink/[0.04] py-1.5 pl-2 pr-3 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink/80 transition-colors hover:border-board/60 hover:text-ink sm:text-xs"
                 >
                   <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -192,7 +230,7 @@ export default async function HomePage() {
                 <span className="block text-balance text-board">online and near you.</span>
               </h1>
               <p className="mt-4 max-w-2xl text-base leading-6 text-ink/70 sm:mt-6 sm:text-lg sm:leading-8">
-                Open hackathons from Devpost, MLH, Devfolio, Unstop and more, online or near you.
+                Find hackathons online and near you: open events from Devpost, MLH, Devfolio, Unstop and more, checked twice a day and linked to the official registration page.
               </p>
             </div>
 
@@ -235,7 +273,7 @@ export default async function HomePage() {
                 sign="Featured"
                 title="Featured opportunities"
                 description="Promoted listings first, then the biggest prize pools still open for registration."
-                action={{ href: '/hackathons?sort=prize', label: 'See all by prize' }}
+                action={{ href: '/hackathons-with-prizes', label: 'See all by prize' }}
               />
               <div className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
                 <HackathonCard h={featured[0]} variant="featured" eager />
@@ -245,7 +283,7 @@ export default async function HomePage() {
                       <HackathonCard key={h.slug} h={h} variant="compact" />
                     ))}
                     <Link href="/hackathons" className="btn-secondary mt-auto">
-                      Explore all {open.length} open hackathons
+                      Explore all hackathons
                     </Link>
                   </div>
                 )}
@@ -361,7 +399,7 @@ export default async function HomePage() {
                 return (
                   <li key={c.theme}>
                     <Link
-                      href={`/hackathons?theme=${c.theme}`}
+                      href={`/themes/${c.theme}`}
                       className="group flex h-full items-stretch overflow-hidden rounded-md border border-ink/15 bg-card transition-[border-color,box-shadow] hover:border-ink hover:shadow-[4px_4px_0_0_rgb(var(--hf-ink))]"
                     >
                       {/* The platform number plate. */}
@@ -480,6 +518,24 @@ export default async function HomePage() {
                 </span>
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* Answers: what the site does, written for search and AI answer engines. */}
+        <section className="section border-t border-line bg-card/60">
+          <div className="container-page">
+            <SeoContent
+              copy={HOME_COPY}
+              className=""
+              links={[
+                { href: '/online-hackathons', label: 'Online hackathons' },
+                { href: '/in-person-hackathons', label: 'In-person hackathons' },
+                { href: '/free-hackathons', label: 'Free hackathons' },
+                { href: '/hackathons-with-prizes', label: 'Hackathons with prizes' },
+                { href: '/beginner-friendly-hackathons', label: 'Beginner-friendly hackathons' },
+                { href: '/closing-soon', label: 'Closing this week' },
+              ]}
+            />
           </div>
         </section>
 

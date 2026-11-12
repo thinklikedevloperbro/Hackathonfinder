@@ -11,7 +11,12 @@ export async function middleware(req: NextRequest) {
 
   if (isHackathonPage) {
     const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET || (process.env.NODE_ENV !== 'production' ? 'hackathonfinder-dev-secret-change-me' : undefined) });
-    const isCrawler = /bot|crawler|spider|slurp|bingpreview/i.test(req.headers.get('user-agent') ?? '');
+    // Search engines, social previews and AI answer engines must never hit the
+    // anonymous five-page limit. URL Inspection and ChatGPT/Claude/Perplexity's
+    // user-triggered fetchers do not all carry "bot" in their user agent, so list
+    // them explicitly instead of relying on the word alone.
+    const ua = req.headers.get('user-agent') ?? '';
+    const isCrawler = /bot|crawler|spider|slurp|bingpreview|inspectiontool|google-pagerenderer|google-inspectiontool|facebookexternalhit|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|chatgpt-user|claude-user|claude-searchbot|perplexity-user|oai-searchbot/i.test(ua);
     if (!token?.uid && !isCrawler) {
       const opened = Number.parseInt(req.cookies.get(VIEW_COOKIE)?.value ?? '0', 10) || 0;
       if (opened >= FREE_HACKATHON_PAGES) {

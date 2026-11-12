@@ -26,6 +26,13 @@ const nextConfig = {
   // next/image serves WebP. AVIF stays off: Next 14's image optimiser has a critical advisory for
   // AVIF processing (GHSA-2xp9-vwfh-vxw4), only fixed in Next 15.
   images: { formats: ['image/webp'] },
+  async redirects() {
+    return [
+      // "Hackathons near me" is already served by /near-me; keep the keyword URL from
+      // becoming a second, near-duplicate page.
+      { source: '/hackathons-near-me', destination: '/near-me', permanent: true },
+    ];
+  },
   async headers() {
     return [
       // Event photos rarely change: browsers keep them a week and refresh in the background after.

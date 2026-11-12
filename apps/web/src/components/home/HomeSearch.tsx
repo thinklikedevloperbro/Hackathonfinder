@@ -134,7 +134,7 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="mr-1 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Popular routes</span>
         {SHORTCUTS.map((s) => (
-          <Link key={s.theme} href={`/hackathons?theme=${s.theme}`} className="chip">
+          <Link key={s.theme} href={`/themes/${s.theme}`} className="chip">
             {s.label}
           </Link>
         ))}

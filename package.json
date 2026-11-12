@@ -13,6 +13,7 @@
     "start": "pnpm --filter @hackathonfinder/web start",
     "lint": "pnpm --filter @hackathonfinder/web lint",
     "typecheck": "pnpm -r typecheck",
+    "seo:check": "node scripts/seo-check.mjs",
     "test": "pnpm -r --if-present test",
     "db:setup": "pnpm --filter @hackathonfinder/db setup-db",
     "test:e2e": "pnpm --filter @hackathonfinder/db e2e",
