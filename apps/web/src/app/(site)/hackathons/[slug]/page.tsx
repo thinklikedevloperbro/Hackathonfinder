@@ -41,6 +41,7 @@ import { similarTo, type HackathonView } from '@/lib/hackathons';
 import { countView, getHackathon } from '@/server/hackathons';
 import {
   deadlineLabel,
+  formatDate,
   formatDateRange,
   formatDay,
   formatTeamSize,
@@ -81,8 +82,15 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
         .map((x) => x.slug)
         .sort((a, b) => a.length - b.length)[0] ?? h.slug
     : h.slug;
-  const lead = (h.summary || `${h.title} is a ${eventTypeLabel(h.type).toLowerCase()} ${where} by ${h.organizer}.`).trim();
-  const description = lead.length < 110 ? `${lead} Dates, registration deadline, prizes, team size and how to register.` : lead;
+  const summary = (h.summary || h.tagline || '').replace(/\s+/g, ' ').trim();
+  // Scraped listings often share a generic summary ("Build anything, teams of 2–4"),
+  // which would give several pages the same meta description. Put the event name and
+  // start date first so every snippet stays unique even when the body copy is not.
+  const detail = summary.toLowerCase().startsWith(h.title.toLowerCase())
+    ? summary.slice(h.title.length).replace(/^[\s:–—|-]+/, '')
+    : summary;
+  const lead = detail || `${eventTypeLabel(h.type)} by ${h.organizer || 'the organizer'}.`;
+  const description = `${h.title} runs ${formatDate(h.startDate)} ${where}. ${lead}`;
   return pageMetadata({
     title,
     description,

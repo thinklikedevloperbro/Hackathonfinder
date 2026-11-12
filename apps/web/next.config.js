@@ -17,6 +17,10 @@ if (fs.existsSync(rootEnv)) {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Dynamic pages otherwise stream <title>, description and canonical after </head>,
+  // where SEO auditors and non-JS crawlers can miss them. Block metadata for every
+  // user agent so the first HTML response always carries the full head.
+  htmlLimitedBots: /.*/,
   // Workspace packages ship TypeScript source, so Next compiles them.
   transpilePackages: ['@hackathonfinder/shared', '@hackathonfinder/db', '@hackathonfinder/ai', '@hackathonfinder/agents'],
   // Server-only packages with native or dynamic requires; keep them out of the bundle.

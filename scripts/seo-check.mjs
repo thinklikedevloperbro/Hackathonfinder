@@ -139,6 +139,44 @@ async function main() {
     ? pass('No internal links with query parameters on the homepage')
     : fail('No internal links with query parameters on the homepage', [...new Set(paramLinks)].slice(0, 10).join(', '));
 
+  // 7. Dynamic pages must put title, description and canonical in the initial <head>.
+  //    Next streams them after </head> unless htmlLimitedBots matches the request.
+  const dynamic = await get('/hackathons');
+  const dynamicHead = head(dynamic.body);
+  const dynamicTitle = dynamicHead.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim();
+  const dynamicDescription = dynamicHead.match(/<meta[^>]+name=["']description["'][^>]*>/i)?.[0];
+  const dynamicCanonical = dynamicHead.match(/<link[^>]+rel=["']canonical["'][^>]*>/i)?.[0];
+  dynamicTitle ? pass('Dynamic page title is in <head>', dynamicTitle) : fail('Dynamic page title is in <head>', 'missing before </head>');
+  dynamicDescription
+    ? pass('Dynamic page description is in <head>')
+    : fail('Dynamic page description is in <head>', 'missing before </head>');
+  dynamicCanonical
+    ? pass('Dynamic page canonical is in <head>')
+    : fail('Dynamic page canonical is in <head>', 'missing before </head>');
+
+  // 8. Host is a Yandex-only directive that takes a bare hostname; a full URL is invalid.
+  const robotsTxt = await get('/robots.txt');
+  /^Host:/im.test(robotsTxt.body)
+    ? fail('robots.txt has no Host directive', 'remove it; the Sitemap line is enough')
+    : pass('robots.txt has no Host directive');
+
+  // 9. A sample of detail pages should not repeat the same meta description. Scraped
+  //    listings often share a summary, so the template must add the title and date.
+  const detailPaths = [...sitemap.body.matchAll(/<loc>https:\/\/www\.hackathonfinder\.in(\/hackathons\/[^<]+)<\/loc>/g)]
+    .map((m) => m[1])
+    .slice(0, 12);
+  const descriptions = new Map();
+  for (const path of detailPaths) {
+    const r = await get(path);
+    if (r.res.status !== 200) continue;
+    const description = head(r.body).match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i)?.[1] ?? '';
+    if (description) descriptions.set(description, [...(descriptions.get(description) ?? []), path]);
+  }
+  const duplicates = [...descriptions.entries()].filter(([, paths]) => paths.length > 1);
+  duplicates.length === 0
+    ? pass('Sampled detail descriptions are unique', `${descriptions.size} pages`)
+    : fail('Sampled detail descriptions are unique', duplicates.map(([, paths]) => paths.join(', ')).join(' | '));
+
   for (const c of checks) console.log(`${c.ok ? 'PASS' : c.optional ? 'WARN' : 'FAIL'}  ${c.name}${c.detail ? `\n      ${c.detail}` : ''}`);
   const failed = checks.filter((c) => !c.ok && !c.optional).length;
   console.log(`\n${checks.filter((c) => c.ok).length}/${checks.filter((c) => !c.optional).length} checks passed.`);

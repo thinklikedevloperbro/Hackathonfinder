@@ -54,6 +54,66 @@ export default async function SubmitPage(props: { searchParams: Promise<{ as?: s
             </div>
           </aside>
         </div>
+
+        <div className="container-page mt-12 grid gap-10 border-t border-line pt-10 lg:grid-cols-2">
+          <div>
+            <p className="eyebrow">After you hit submit</p>
+            <h2 className="mt-2 text-[28px]">What happens next</h2>
+            <ol className="mt-5 space-y-4">
+              {[
+                {
+                  title: 'We check the link',
+                  body: 'A live page with dates and a registration route gets added. Dead links and poster-only posts are skipped.',
+                },
+                {
+                  title: 'We fill in the details',
+                  body: 'Dates, city, mode, fee, team size and prize are normalised so the event lands in the right city, theme and deadline filters.',
+                },
+                {
+                  title: 'It goes live',
+                  body: 'You can track the status from this page, and we tell you when the listing is published.',
+                },
+                {
+                  title: 'Organizers can claim it',
+                  body: 'Claimed listings can be verified and updated when the schedule or prize changes.',
+                },
+              ].map((step) => (
+                <li key={step.title} className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
+                  <div>
+                    <p className="font-semibold text-ink">{step.title}</p>
+                    <p className="mt-1 text-sm leading-6 text-ink/70">{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div>
+            <p className="eyebrow">Before you submit</p>
+            <h2 className="mt-2 text-[28px]">What makes a good listing</h2>
+            <ul className="mt-5 space-y-3">
+              {[
+                'The official registration page or organizer post, not a screenshot alone.',
+                'A clear start date and registration deadline, or a page that states them.',
+                'The city and venue for in-person events, or “online” for remote ones.',
+                'The prize, entry fee and team size if the organizer has announced them.',
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2 text-sm leading-6 text-ink/80">
+                  <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-ink" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-5 text-sm leading-6 text-ink/70">
+              Not sure whether an event is already listed? Search its name on the{' '}
+              <Link href="/hackathons" className="font-semibold text-ink underline decoration-line underline-offset-2">
+                all hackathons page
+              </Link>{' '}
+              first. If it is there but out of date, use the “Report listing” link on its page instead of submitting it
+              again.
+            </p>
+          </div>
+        </div>
       </section>
     </>
   );
