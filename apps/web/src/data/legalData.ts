@@ -1,7 +1,7 @@
 // Terms of use and privacy policy. Keep them true to what the code does: when a feature
 // starts collecting, storing or sharing something new, update the policy in the same change.
 
-export const LEGAL_UPDATED = '5 November 2026';
+export const LEGAL_UPDATED = '18 November 2026';
 
 export const termsHtml = `
 <p><em>Last updated: ${LEGAL_UPDATED}</em></p>
@@ -62,7 +62,8 @@ export const privacyHtml = `
 <li>your device type, browser and operating system;</li>
 <li>your approximate country, region and city, worked out by our hosting provider from your connection.</li>
 </ul>
-<p>To count visits, we set two first-party cookies: <code>hf_vid</code>, a random visitor ID kept for one year, and <code>hf_sid</code>, a session ID that ends after 30 minutes of inactivity. We do not store your IP address, and we do not use advertising or third-party tracking cookies. If your browser sends a Do Not Track or Global Privacy Control signal, we record nothing.</p>
+<p>To count visits, we set two first-party cookies: <code>hf_vid</code>, a random visitor ID kept for one year, and <code>hf_sid</code>, a session ID that ends after 30 minutes of inactivity. We do not store your IP address, and we do not use advertising cookies. If your browser sends a Do Not Track or Global Privacy Control signal, we record nothing.</p>
+<p>We also use Google Analytics, loaded through Google Tag Manager, to understand how the site is used and which pages help students. For this, Google receives the pages you view, the site that sent you, your approximate location (worked out from your connection), your device, browser and screen size, and actions such as opening or saving a hackathon. Google Analytics sets its own cookies (<code>_ga</code> and <code>_ga_*</code>), kept for up to two years, and it sees your IP address while the measurement runs. We do not use it for advertising, and we do not send it your name, email address or anything you type into a form. Google Tag Manager and Google Analytics only load after you choose “Accept analytics” in the banner, so until then no Google script runs and no Google cookies are set; you can change or withdraw that choice at any time with “Cookie settings” in the footer. If your browser sends Do Not Track or Global Privacy Control, neither is loaded either.</p>
 
 <h2>2. What stays in your browser</h2>
 <p>Some things are kept only in your browser’s local storage and are not sent to our servers:</p>
@@ -98,7 +99,7 @@ export const privacyHtml = `
 <li><strong>Cloudinary</strong> stores profile photos, uploaded posters and event banners.</li>
 <li><strong>Resend</strong> sends our emails.</li>
 <li><strong>Anthropic</strong> (Claude) reads the text you type into the search box, and the links, text and posters of submitted events, to turn them into filters and listings.</li>
-<li><strong>Google</strong> and <strong>GitHub</strong> handle sign-in if you choose them.</li>
+<li><strong>Google</strong> and <strong>GitHub</strong> handle sign-in if you choose them. Google also provides Google Tag Manager and Google Analytics, which measure how the site is used (section 1); neither is loaded when your browser sends Do Not Track or Global Privacy Control.</li>
 <li><strong>OpenStreetMap</strong> shows the venue map on in-person events. Loading the map sends your browser’s request to OpenStreetMap.</li>
 <li><strong>Frankfurter</strong> supplies the European Central Bank’s exchange rates. Our server fetches them; nothing about you is sent.</li>
 </ul>
@@ -111,7 +112,8 @@ export const privacyHtml = `
 <ul>
 <li>Edit your profile and email preferences at any time in Settings.</li>
 <li>Unsubscribe from any email with the link in it.</li>
-<li>Turn on Do Not Track or Global Privacy Control in your browser to stop our analytics.</li>
+<li>Change or withdraw your analytics choice with “Cookie settings” in the footer.</li>
+<li>Turn on Do Not Track or Global Privacy Control in your browser to stop our analytics and Google Analytics.</li>
 <li>Email us to see the data we hold about you, correct it or delete it.</li>
 </ul>
 

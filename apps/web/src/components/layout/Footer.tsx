@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CITIES, THEMES } from '@hackathonfinder/shared';
 import { Logo } from '@/components/Logo';
 import ThemeToggle from '@/components/ThemeToggle';
+import ConsentSettingsLink from '@/components/consent/ConsentSettingsLink';
 import CopyrightYear from './CopyrightYear';
 import CurrencyPicker from './CurrencyPicker';
 import { activeSocials, siteConfig } from '@/data/siteConfig';
@@ -134,6 +135,7 @@ export default function Footer() {
             . We link to official organizer pages; always check details before you register.
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <ConsentSettingsLink className="underline-offset-2 transition-colors hover:text-ink hover:underline" />
             <CurrencyPicker />
             <div className="flex items-center gap-2">
               <span className="font-mono uppercase tracking-[0.14em]">Day / night</span>
