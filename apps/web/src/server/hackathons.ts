@@ -34,7 +34,7 @@ const loadListings = unstable_cache(
       .lean();
     return docs.map(toHackathon);
   },
-  ['listings-v1'],
+  ['listings-v2'],
   { revalidate: 300, tags: [LISTINGS_TAG] }
 );
 

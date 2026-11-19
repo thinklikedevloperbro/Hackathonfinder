@@ -1,13 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, MapPin, Search } from 'lucide-react';
+import { Loader2, LocateFixed, MapPin, Search } from 'lucide-react';
 import { MODES, type Mode } from '@hackathonfinder/shared';
 import { parseSmartQuery } from '@/lib/smartSearch';
 import { NEAR_ME_FILTERS, toQueryString } from '@/lib/filters';
+import { useMyLocation } from '@/lib/useMyLocation';
 import { cn } from '@/lib/cn';
+
+/** The Location select's value while "near me" is on. */
+const NEAR = 'near';
 
 export interface CityOption {
   slug: string;
@@ -33,11 +37,41 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
   const [city, setCity] = useState('');
   const [mode, setMode] = useState<Mode | ''>('');
   const [pending, setPending] = useState(false);
+  const { location, state: locateState, locate, clear } = useMyLocation();
+  // Set when the student turns location on before the browser has answered.
+  const [wantNear, setWantNear] = useState(false);
+  const near = city === NEAR && Boolean(location);
+
+  useEffect(() => {
+    if (wantNear && location) {
+      setCity(NEAR);
+      setWantNear(false);
+    }
+    if (wantNear && (locateState === 'denied' || locateState === 'unavailable')) setWantNear(false);
+  }, [wantNear, location, locateState]);
+
+  /** The map button: on asks for the location and searches nearest first; off forgets it. */
+  const toggleLocation = () => {
+    if (near) {
+      clear();
+      setCity('');
+      return;
+    }
+    if (location) {
+      setCity(NEAR);
+      return;
+    }
+    setWantNear(true);
+    locate();
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const { filters } = parseSmartQuery(query.trim());
-    if (city) filters.city = city;
+    if (near) {
+      filters.sort = 'nearest';
+      filters.city = '';
+    } else if (city && city !== NEAR) filters.city = city;
     if (mode) filters.modes = [mode];
     setPending(true);
     router.push(
@@ -76,27 +110,52 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
           <div className="hidden w-px self-stretch bg-line lg:block" aria-hidden="true" />
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-stretch lg:contents">
-            <label className="relative col-span-2 flex items-center sm:col-span-1 sm:min-w-[180px] lg:w-48">
-              <span className="sr-only">Location</span>
-              <MapPin className="pointer-events-none absolute left-3.5 h-4 w-4 text-muted" aria-hidden="true" />
-              <select
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="h-12 w-full appearance-none rounded-md border border-line bg-card pl-10 pr-8 text-sm text-ink focus:border-ink focus:outline-none focus:ring-[3px] focus:ring-board/50 lg:border-transparent lg:hover:bg-surface"
+            <div className="relative col-span-2 flex items-center sm:col-span-1 sm:min-w-[200px] lg:w-56">
+              {/* The map button switches "near me" on and off; the select still offers every city. */}
+              <button
+                type="button"
+                onClick={toggleLocation}
+                aria-pressed={near}
+                aria-label={near ? 'Turn off your location' : 'Use my location'}
+                title={near ? 'Turn off your location' : 'Use my location'}
+                className={cn(
+                  'absolute left-1.5 z-10 flex h-9 w-9 items-center justify-center rounded-[5px] border transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-board/60',
+                  near ? 'border-navy bg-board text-navy' : 'border-transparent text-muted hover:border-line hover:bg-surface hover:text-ink'
+                )}
               >
-                <option value="">Anywhere</option>
-                <option value="online">Online only</option>
-                {cities.map((c) => (
-                  <option key={c.slug} value={c.slug}>
-                    {c.name}
-                    {c.open ? ` (${c.open})` : ''}
-                  </option>
-                ))}
-              </select>
+                {wantNear && locateState === 'locating' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : near ? (
+                  <LocateFixed className="h-[18px] w-[18px]" aria-hidden="true" />
+                ) : (
+                  <MapPin className="h-[18px] w-[18px]" aria-hidden="true" />
+                )}
+              </button>
+              <label className="contents">
+                <span className="sr-only">Location</span>
+                <select
+                  value={near ? NEAR : city === NEAR ? '' : city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className={cn(
+                    'h-12 w-full appearance-none rounded-md border border-line bg-card pl-12 pr-8 text-sm text-ink focus:border-ink focus:outline-none focus:ring-[3px] focus:ring-board/50 lg:border-transparent lg:hover:bg-surface',
+                    near && 'font-semibold'
+                  )}
+                >
+                  {location && <option value={NEAR}>Near me</option>}
+                  <option value="">Anywhere</option>
+                  <option value="online">Online only</option>
+                  {cities.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.name}
+                      {c.open ? ` (${c.open})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <svg className="pointer-events-none absolute right-3 h-4 w-4 text-muted" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                 <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />
               </svg>
-            </label>
+            </div>
 
             <fieldset className="col-span-2 sm:col-span-1">
               <legend className="sr-only">Participation mode</legend>
@@ -131,7 +190,25 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
         </div>
       </form>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* What the map button is doing; read out to screen readers as it changes. */}
+      <p className="mt-2 min-h-[1.25rem] text-[13px] leading-5 text-ink/70" role="status" aria-live="polite">
+        {near && location ? (
+          <>
+            Showing the nearest events to <span className="font-semibold text-ink">{location.label}</span>.{' '}
+            <button type="button" onClick={toggleLocation} className="font-semibold text-ink underline decoration-board decoration-2 underline-offset-2">
+              Turn off
+            </button>
+          </>
+        ) : wantNear && locateState === 'locating' ? (
+          'Finding you… your browser may ask for permission.'
+        ) : locateState === 'denied' ? (
+          'Location is blocked in your browser. Pick a city from the list instead.'
+        ) : locateState === 'unavailable' ? (
+          'We could not get your location. Pick a city from the list instead.'
+        ) : null}
+      </p>
+
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <span className="mr-1 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Popular routes</span>
         {SHORTCUTS.map((s) => (
           <Link key={s.theme} href={`/hackathons?theme=${s.theme}`} className="chip">

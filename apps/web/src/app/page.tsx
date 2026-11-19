@@ -114,7 +114,10 @@ export default async function HomePage() {
   const online = open.filter((h) => h.mode === 'online');
   const inPerson = open.filter((h) => h.mode !== 'online');
   const topPrizes = open.filter((h) => plausiblePrize(h) > 0).sort((a, b) => plausiblePrize(b) - plausiblePrize(a));
+  // Real counts only: registrations the platforms publish, plus saves, register clicks and views here.
+  const trending = open.filter((h) => (h.trending ?? 0) > 0).sort((a, b) => (b.trending ?? 0) - (a.trending ?? 0) || byDeadline(a, b));
   const tabs: DiscoveryTab[] = [
+    { id: 'trending', label: 'Trending', count: trending.length, href: '/hackathons?sort=trending', list: trending },
     { id: 'closing', label: 'Closing soon', count: open.length, href: '/hackathons', list: [...open].sort(byDeadline) },
     { id: 'new', label: 'Newly added', count: newest.length, href: '/hackathons?sort=newest', list: newest },
     { id: 'online', label: 'Online', count: online.length, href: '/hackathons?mode=online', list: online },
@@ -308,8 +311,8 @@ export default async function HomePage() {
                   body: 'Students share what they built, how they pitched and what they learned. Post yours when you win.',
                   stat: countLabel(shownCount(community, 'stories'), 'stories shared'),
                   cta: 'Read the stories',
-                  photo: PHOTOS.codingContest,
-                  alt: 'A student holding a hackathon prize cheque and certificate',
+                  photo: PHOTOS.eventGroup,
+                  alt: 'A team of students posing together at a college tech event',
                 },
               ].map((c) => (
                 <li key={c.href}>

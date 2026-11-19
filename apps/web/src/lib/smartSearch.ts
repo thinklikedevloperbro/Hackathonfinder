@@ -97,6 +97,7 @@ const RULES: Rule[] = [
   { pattern: /(\b1 ?k\b|\b1 ?000 ?(dollars|usd)\b|\b[1-4] ?(lakhs?|l)\b|\b[1-4]00 ?k\b|\blakh\b)/, apply: (f) => void (f.minPrize = Math.max(f.minPrize, 100000)), label: () => 'Prize ₹1L+' },
   { pattern: /(\b500 ?(dollars|usd)\b|\b50 ?k\b|\b50 ?thousand\b)/, apply: (f) => void (f.minPrize = Math.max(f.minPrize, 50000)), label: () => 'Prize ₹50K+' },
   { pattern: /\b(big|high|highest|large) prizes?\b/, apply: (f) => void (f.sort = 'prize'), label: () => 'Biggest prizes first' },
+  { pattern: /\b(trending|popular|most registered|hot)\b/, apply: (f) => void (f.sort = 'trending'), label: () => 'Trending first' },
 ];
 
 const FILLER =

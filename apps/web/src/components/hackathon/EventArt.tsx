@@ -15,7 +15,11 @@ interface EventArtProps {
   eager?: boolean;
 }
 
-const FALLBACK_PHOTOS = Object.values(PHOTOS).map((p) => p.src);
+// Generic event photos only: the prize-cheque photo shows another hackathon's name and amount,
+// which would be wrong on an unrelated listing.
+const FALLBACK_PHOTOS = Object.values(PHOTOS)
+  .filter((p) => p !== PHOTOS.codingContest)
+  .map((p) => p.src);
 
 function hash(s: string): number {
   let h = 0;

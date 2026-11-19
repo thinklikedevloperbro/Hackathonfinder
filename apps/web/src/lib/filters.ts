@@ -20,7 +20,7 @@ export type FeeFilter = 'any' | 'free' | 'paid';
 export type TeamFilter = 'any' | 'solo' | 'team';
 export type EligibilityFilter = '' | 'students' | 'professionals' | 'women-only';
 export type WithinFilter = '' | 'week' | 'month';
-export type SortKey = 'deadline' | 'nearest' | 'newest' | 'prize' | 'start';
+export type SortKey = 'deadline' | 'nearest' | 'newest' | 'prize' | 'start' | 'trending';
 
 export interface Filters {
   q: string;
@@ -71,6 +71,7 @@ export const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'deadline', label: 'Deadline (soonest)' },
   { value: 'nearest', label: 'Nearest first' },
+  { value: 'trending', label: 'Trending' },
   { value: 'newest', label: 'Newly added' },
   { value: 'prize', label: 'Prize (highest)' },
   { value: 'start', label: 'Start date' },
@@ -139,7 +140,7 @@ export function parseFilters(params: Params, preset: Partial<Filters> = {}): Fil
     minPrize: PRIZE_OPTIONS.some((p) => p.value === prize) ? prize : base.minPrize,
     within: pick(one(params, 'within'), ['', 'week', 'month'] as const, base.within),
     km: DISTANCE_OPTIONS.some((d) => d.value === km) ? km : base.km,
-    sort: pick(one(params, 'sort'), ['deadline', 'nearest', 'newest', 'prize', 'start'] as const, base.sort),
+    sort: pick(one(params, 'sort'), ['deadline', 'nearest', 'newest', 'prize', 'start', 'trending'] as const, base.sort),
   };
 }
 
@@ -229,6 +230,8 @@ export function applyFilters(items: HackathonView[], f: Filters, origin?: LatLng
     newest: (a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt),
     prize: (a, b) => prizeInInr(b.prizePool, b.prizeCurrency) - prizeInInr(a.prizePool, a.prizeCurrency),
     start: (a, b) => Date.parse(a.startDate) - Date.parse(b.startDate),
+    // Most registrations and student activity first; listings with no counts keep deadline order after them.
+    trending: (a, b) => (b.trending ?? 0) - (a.trending ?? 0) || byDeadline(a, b),
   };
   return result.sort(sorters[f.sort]);
 }
