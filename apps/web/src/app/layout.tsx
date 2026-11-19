@@ -5,6 +5,8 @@ import Providers from '@/components/Providers';
 import ScrollEffects from '@/components/motion/ScrollEffects';
 import Tracker from '@/components/analytics/Tracker';
 import SpeedInsights from '@/components/analytics/SpeedInsights';
+import GtmPageViews, { GoogleTagManager, GoogleTagManagerNoScript } from '@/components/analytics/GoogleTagManager';
+import ConsentBanner from '@/components/consent/ConsentBanner';
 import { siteConfig } from '@/data/siteConfig';
 import { JsonLd, siteJsonLd } from '@/lib/seo';
 import { MOTION_KEY, THEME_KEY } from '@/lib/theme';
@@ -91,13 +93,15 @@ export const metadata: Metadata = {
     description: siteConfig.description,
     url: siteConfig.url,
     siteName: siteConfig.name,
-    locale: 'en_US',
+    locale: 'en_IN',
     type: 'website',
+    images: [{ url: `${siteConfig.url}/opengraph-image`, width: 1200, height: 630, alt: `${siteConfig.name}: find hackathons online and near you` }],
   },
   twitter: {
     card: 'summary_large_image',
     title: HOME_TITLE,
     description: siteConfig.description,
+    images: [`${siteConfig.url}/opengraph-image`],
   },
   // Search Console / Bing Webmaster verification codes, set in the host's environment.
   verification: {
@@ -110,13 +114,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-theme="light" className={`${sans.variable} ${display.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
+        {/* Google Tag Manager (GTM-KQSD8NWJ): first in <head>, loaded once for the whole site. */}
+        <GoogleTagManager />
         {/* Before first paint: turn on scroll reveals, and apply dark mode only if the visitor chose it (light is the default). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <JsonLd data={siteJsonLd()} />
       </head>
       <body className="flex min-h-screen flex-col">
+        <GoogleTagManagerNoScript />
         <ScrollEffects />
         <Tracker />
+        <GtmPageViews />
         {/* The Speed Insights script only exists on Vercel; elsewhere it would 404. */}
         {process.env.VERCEL && <SpeedInsights />}
         <a
@@ -127,6 +135,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         {/* The landing page (app/page.tsx) brings its own navbar and footer; every other page uses app/(site)/layout.tsx. */}
         <Providers>{children}</Providers>
+        <ConsentBanner />
       </body>
     </html>
   );

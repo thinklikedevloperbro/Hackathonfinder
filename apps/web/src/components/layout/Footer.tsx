@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CITIES, THEMES } from '@hackathonfinder/shared';
 import { Logo } from '@/components/Logo';
 import ThemeToggle from '@/components/ThemeToggle';
+import ConsentSettingsLink from '@/components/consent/ConsentSettingsLink';
 import CopyrightYear from './CopyrightYear';
 import CurrencyPicker from './CurrencyPicker';
 import { activeSocials, siteConfig } from '@/data/siteConfig';
@@ -12,8 +13,12 @@ const COLUMNS = [
     links: [
       { href: '/hackathons', label: 'All hackathons' },
       { href: '/near-me', label: 'Hackathons near me' },
-      { href: '/hackathons?status=closing-soon', label: 'Closing soon' },
-      { href: '/hackathons?city=online', label: 'Online hackathons' },
+      { href: '/online-hackathons', label: 'Online hackathons' },
+      { href: '/in-person-hackathons', label: 'In-person hackathons' },
+      { href: '/free-hackathons', label: 'Free hackathons' },
+      { href: '/hackathons-with-prizes', label: 'With prizes' },
+      { href: '/beginner-friendly-hackathons', label: 'For beginners' },
+      { href: '/closing-soon', label: 'Closing soon' },
       { href: '/calendar', label: 'Calendar' },
       { href: '/saved', label: 'Saved' },
     ],
@@ -34,6 +39,7 @@ const COLUMNS = [
       { href: '/wins', label: 'Winning stories' },
       { href: '/profile', label: 'My events' },
       { href: '/blog', label: 'Blog & guides' },
+      { href: '/news', label: 'News & trends' },
       { href: siteConfig.social.whatsapp, label: 'WhatsApp community' },
       { href: '/submit', label: 'Submit a hackathon' },
     ],
@@ -129,6 +135,7 @@ export default function Footer() {
             . We link to official organizer pages; always check details before you register.
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <ConsentSettingsLink className="underline-offset-2 transition-colors hover:text-ink hover:underline" />
             <CurrencyPicker />
             <div className="flex items-center gap-2">
               <span className="font-mono uppercase tracking-[0.14em]">Day / night</span>

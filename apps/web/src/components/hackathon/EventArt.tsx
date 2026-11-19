@@ -59,7 +59,7 @@ export default function EventArt({ title, label, className, size = 'card', image
         <>
           {/* Blurred copy behind, so a poster or an odd-sized banner never leaves bare bars. */}
           <div aria-hidden="true" className="absolute inset-0 scale-110 opacity-60 blur-xl">
-            <BannerImage src={imageUrl} fallback={photo} alt="" className="object-cover" eager={eager} />
+            <BannerImage src={imageUrl} fallback={photo} alt={`${title} banner background`} className="object-cover" eager={eager} />
           </div>
           <div className="absolute inset-0">
             <BannerImage src={imageUrl} fallback={photo} alt={`${title} banner`} className="object-contain" eager={eager} />
@@ -67,7 +67,7 @@ export default function EventArt({ title, label, className, size = 'card', image
         </>
       ) : (
         <div className="absolute inset-0">
-          <BannerImage src={photo} fallback={photo} alt="" className="object-cover" eager={eager} />
+          <BannerImage src={photo} fallback={photo} alt={`${title} hackathon`} className="object-cover" eager={eager} />
         </div>
       )}
       {label && (

@@ -35,6 +35,17 @@ export function closingSoon(items: HackathonView[], limit = 4): HackathonView[] 
   return openOnly(items).sort(byDeadline).slice(0, limit);
 }
 
+/**
+ * The events getting the most attention: registrations the platforms publish plus saves,
+ * register clicks and views here (the `trending` score). Until any counts exist, the closest
+ * deadlines are the honest stand-in, so the section never looks empty.
+ */
+export function trendingHackathons(items: HackathonView[], limit = 3): HackathonView[] {
+  const open = openOnly(items);
+  if (!open.some((h) => (h.trending ?? 0) > 0)) return [...open].sort(byDeadline).slice(0, limit);
+  return [...open].sort((a, b) => (b.trending ?? 0) - (a.trending ?? 0) || byDeadline(a, b)).slice(0, limit);
+}
+
 export function similarTo(item: HackathonView, items: HackathonView[], limit = 3): HackathonView[] {
   return openOnly(items)
     .filter((h) => h.slug !== item.slug)

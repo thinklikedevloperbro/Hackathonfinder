@@ -92,7 +92,7 @@ export default function DiscoveryTabs({ tabs }: { tabs: DiscoveryTab[] }) {
       ))}
 
       <Link href={current.href} className="btn-secondary mt-6 w-full sm:hidden">
-        View all {current.count}
+        Browse all {current.count}
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
     </div>
