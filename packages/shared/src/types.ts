@@ -86,6 +86,8 @@ export interface Hackathon {
   logoUrl?: string;
   /** One of the built-in preview listings rather than a real event. */
   sample?: boolean;
+  /** Attention score from real counts (source registrations, saves, register clicks, views); absent when there are none. */
+  trending?: number;
 }
 
 export interface Theme {

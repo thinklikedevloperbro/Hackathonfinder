@@ -49,7 +49,17 @@ export function toHackathon(doc: Lean<IHackathon>): Hackathon {
     imageUrl: doc.imageUrl || undefined,
     logoUrl: doc.logoUrl || undefined,
     sample: doc.flags?.includes('sample') || undefined,
+    trending: trendScore(doc) || undefined,
   };
+}
+
+/**
+ * How much attention a listing is getting: registrations the source states, plus what students
+ * do here (a save or a register click says more than a view). Only real counts; 0 when none.
+ */
+export function trendScore(doc: Pick<Lean<IHackathon>, 'interest' | 'stats'>): number {
+  const s = doc.stats ?? { views: 0, saves: 0, registerClicks: 0 };
+  return Math.round((doc.interest ?? 0) + 25 * (s.saves ?? 0) + 10 * (s.registerClicks ?? 0) + (s.views ?? 0));
 }
 
 /** What anyone may see about a student. Never includes email, password or providers. */

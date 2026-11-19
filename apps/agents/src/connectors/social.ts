@@ -55,12 +55,33 @@ export function postPermalink(input: string, net: Network): string | undefined {
   return `${m[0].replace(/\/+$/, '')}/`;
 }
 
+/**
+ * Result titles that name the poster, not the event: LinkedIn's "Vijay Prajapati's Post",
+ * "Post by …", Instagram's "Hackathons & Internships (@opxhub) · November 17, 2026".
+ */
+const GENERIC_TITLE = /(?:['’]s (?:post|activity)|^post by\b|^\S.{0,60}\(@[\w.]+\)|^(?:instagram|linkedin|facebook)\b|\b(?:on|via) (?:instagram|linkedin|facebook)\b)/i;
+
+/**
+ * The event's name for a post: the result title when it names a hackathon, else the first
+ * sentence of the post that does. Empty when neither does, so a post we can't name is skipped
+ * instead of being listed under a person's name.
+ */
+export function socialTitle(resultTitle: string, postText: string): string {
+  const fromResult = GENERIC_TITLE.test(resultTitle) ? '' : eventTitle(resultTitle);
+  if (fromResult && HACKATHON_WORDS.test(fromResult)) return fromResult;
+  for (const sentence of postText.split(/(?<=[.!?])\s+|\n+|\s+[|•·]\s+/)) {
+    const t = eventTitle(sentence);
+    if (t && HACKATHON_WORDS.test(t) && t.length >= 6 && !GENERIC_TITLE.test(t)) return t;
+  }
+  return '';
+}
+
 /** A search result about one post as a review-queue lead, or null when it isn't one event. */
 export function socialLead(r: SearchResult, net: Network, opts: { now: Date; city?: City; listingSource?: string }): RawCandidate | null {
   const permalink = postPermalink(r.url, net);
   if (!permalink) return null;
   const { text, postedAt } = splitPostSnippet(r.snippet);
-  const title = eventTitle(r.title) || eventTitle(text.split(/[.!\n]/)[0] ?? '');
+  const title = socialTitle(r.title, text);
   const full = `${r.title}\n${text}`;
   if (!title || !HACKATHON_WORDS.test(full)) return null;
 
@@ -95,22 +116,48 @@ export function socialLead(r: SearchResult, net: Network, opts: { now: Date; cit
   return { url: permalink, title, text: [title, text].join('\n\n'), data, imageUrls: [] };
 }
 
-/** Search queries for this run: a few catalog cities (rotating) plus one India-wide query. */
-export function socialQueries(net: Network, now: Date, cities: City[]): { query: string; city?: City }[] {
+/** Extra India-wide query shapes per network: event pages, reels, ideathons and college posts. */
+const EXTRA_QUERIES: Record<Network['slug'], ((year: number) => string)[]> = {
+  linkedin: [
+    (y) => `site:linkedin.com/events hackathon India ${y}`,
+    (y) => `site:linkedin.com/posts ideathon India ${y} registration`,
+    (y) => `site:linkedin.com/posts "hackathon" "register" college ${y}`,
+  ],
+  instagram: [
+    (y) => `site:instagram.com/p hackathon register ${y} India`,
+    (y) => `site:instagram.com/reel hackathon ${y} college`,
+    (y) => `site:instagram.com ideathon ${y} registration`,
+  ],
+  facebook: [(y) => `site:facebook.com/events ideathon India ${y}`, (y) => `site:facebook.com/events hackathon college ${y}`],
+};
+
+/**
+ * Search queries for this run: a few catalog cities (rotating) plus India-wide queries.
+ * With an official search API (`deep`) every network also gets its extra query shapes.
+ * Posts go stale fast, so they ask for the past month; event pages stay valid until the event.
+ */
+export function socialQueries(net: Network, now: Date, cities: City[], deep = false): { query: string; city?: City; recent: boolean }[] {
   const [year] = searchYears(now);
-  return [...cities.map((city) => ({ query: `${net.site} hackathon ${city.name} ${year}`, city })), { query: `${net.site} hackathon India ${year} registration` }];
+  const out: { query: string; city?: City }[] = [
+    ...cities.map((city) => ({ query: `${net.site} hackathon ${city.name} ${year}`, city })),
+    { query: `${net.site} hackathon India ${year} registration` },
+    ...(deep ? EXTRA_QUERIES[net.slug].map((q) => ({ query: q(year) })) : []),
+  ];
+  return out.map((q) => ({ ...q, recent: !/\/events\b/.test(q.query) }));
 }
 
 async function searchLeads(net: Network, ctx: ConnectorContext): Promise<RawCandidate[]> {
   const provider = searchProvider(ctx.http, ctx.env);
-  const perRun = Number(ctx.source.config.citiesPerRun) || 3;
+  // An official API answers every query; DuckDuckGo blocks after a few, so it gets the short list.
+  const deep = provider.official;
+  const perRun = Number(ctx.source.config.citiesPerRun) || (deep ? 6 : 3);
   const out: RawCandidate[] = [];
   const seen = new Set<string>();
   let searched = 0;
-  for (const { query, city } of socialQueries(net, ctx.now, rotatingCities(ctx.now, perRun))) {
+  for (const { query, city, recent } of socialQueries(net, ctx.now, rotatingCities(ctx.now, perRun), deep)) {
     let results: SearchResult[];
     try {
-      results = await provider.search(query);
+      results = await provider.search(query, { recent });
       searched++;
     } catch (err) {
       // A challenge page ends this source for the run; with nothing found at all it counts as blocked.

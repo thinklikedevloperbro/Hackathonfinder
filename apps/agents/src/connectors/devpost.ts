@@ -2,7 +2,7 @@ import { cityFromText } from '@hackathonfinder/ai';
 import { parseDateRange } from '../dates';
 import { cleanLine } from '../text';
 import type { CandidateData, Connector, ConnectorContext, RawCandidate } from '../types';
-import { arr, firstImage, int, isObj, labels, str, url, type Obj } from './util';
+import { arr, firstImage, int, isObj, labels, num, str, url, type Obj } from './util';
 
 // Devpost's listing API (robots.txt allows it). Mostly online hackathons open to
 // everyone; in-person ones are kept only when they are clearly in India.
@@ -68,6 +68,7 @@ export function devpostCandidate(h: Obj, now: Date): RawCandidate | null {
     eligibility: ['open-to-all'],
     imageUrl: image,
     registrationUrl: pageUrl,
+    interest: num(h.registrations_count),
   };
   return { externalId: id, url: pageUrl, title, text: [title, themes.join(', ')].join('\n'), data, imageUrls: image ? [image] : [] };
 }

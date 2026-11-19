@@ -156,7 +156,10 @@ export async function discoverSitemapUrls(http: Http, origin: string, opts: Disc
         if (filter(entry.loc)) found.add(entry.loc);
       }
     } catch (err) {
-      opts.log?.(`sitemap: ${root}: ${(err as Error).message.slice(0, 160)}`);
+      const message = (err as Error).message ?? String(err);
+      opts.log?.(`sitemap: ${root}: ${message.slice(0, 160)}`);
+      // The host itself is unreachable (no DNS, refused, bot wall): every other path would fail the same way.
+      if (/could not resolve|ENOTFOUND|ECONNREFUSED|challenge|CAPTCHA|robots\.txt/i.test(message)) break;
     }
   }
 

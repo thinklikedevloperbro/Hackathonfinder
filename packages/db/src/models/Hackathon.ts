@@ -80,6 +80,8 @@ export interface IHackathon {
   submittedBy?: Types.ObjectId;
   claimedBy?: Types.ObjectId;
   stats: { views: number; saves: number; registerClicks: number };
+  /** Registrations or RSVPs the source states (Devpost, Unstop, Hack2skill, Luma); 0 when unknown. Feeds Trending. */
+  interest: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -161,6 +163,7 @@ const hackathonSchema = new Schema<IHackathon>(
       saves: { type: Number, default: 0 },
       registerClicks: { type: Number, default: 0 },
     },
+    interest: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true }
 );

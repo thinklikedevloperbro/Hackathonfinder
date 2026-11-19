@@ -56,6 +56,12 @@ export interface CandidateData {
   listingSource?: string;
   /** Review notes from the connector (a search lead, a QR to check). Any flag keeps the listing in review. */
   flags?: string[];
+  /**
+   * How many people the source says registered or RSVP'd (Devpost registrations, Unstop
+   * registrations, Hack2skill registrations, Luma guests). Feeds "Trending". It changes on
+   * every run, so it is left out of the content hash and written on every sighting.
+   */
+  interest?: number;
 }
 
 /** One thing the Scout found: an event from a platform, a post, a search result or a page. */

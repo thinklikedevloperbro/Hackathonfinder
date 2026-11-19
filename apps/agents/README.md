@@ -15,7 +15,10 @@ button, the scheduled runs and the cron route all call it.
 |---|---|---|---|
 | Unstop (`unstop`) | Public listing API (`/api/public/*`, allowed by robots.txt), plus each competition's page for new listings | — | Open hackathons, venue, deadline, team size, fee, prizes, banner, event dates |
 | Devfolio (`devfolio`) | The search API devfolio.co uses (open for applications, and opening soon) | — | Dates with offsets, venue, team size, cover image |
-| Devpost (`devpost`) | Listing API (open and upcoming) | — | Mostly online, worldwide; in-person events only when clearly in India |
+| Devpost (`devpost`) | Listing API (open and upcoming) | — | Mostly online, worldwide; in-person events only when clearly in India; registration counts |
+| Hack2skill (`hack2skill`) | Public event-list API (`/api/v1/innovator/public/event/list`, robots.txt allows it), plus each event page's "Key dates" timeline | — | Company and government hackathons (Google, AMD, NABARD, ISRO): registration window, mode, team size, fee, banner, registrations. Pages that render only in the browser have no readable dates and are skipped |
+| Luma (`luma`) | Public discover API (`api.lu.ma/discover/get-paginated-events`; robots.txt only disallows `/insights/`), searched for "hackathon", "buildathon" and "ideathon" around every catalog city | — | Startup and company hackathons in Indian cities with exact venue, IST times, cover, free/paid and RSVP count; meetups and workshops are filtered out by title |
+| Hack Club (`hackclub`) | Public directory API (`hackathons.hackclub.com/api/events/upcoming`) | — | Student hackathons; online ones and those in India |
 | MLH (`mlh`) | The season page's embedded JSON (mlh.io → mlh.com) | — | Online events and those in India (in-person abroad is rejected) |
 | HackerEarth (`hackerearth`) | Public events feed | — | Online hackathons and challenges, cover images |
 | lablab.ai (`lablab`) | schema.org Events on the newest event pages | — | Online AI hackathons, banners |
@@ -24,10 +27,23 @@ button, the scheduled runs and the cron route all call it.
 | Instagram (`instagram`) | Public posts found by web search (`site:instagram.com …`); with `INSTAGRAM_ACCESS_TOKEN` + `INSTAGRAM_BUSINESS_ACCOUNT_ID`, also hashtag posts from Meta's official Graph API | optional | Post links, dates and QR registration; complete discoveries publish automatically |
 | LinkedIn (`linkedin`), Facebook (`facebook`) | Public posts and events found by web search | optional | Public event leads; complete discoveries publish automatically |
 
-DuckDuckGo often shows crawlers a challenge page. We stop at the first one (no retries, no
-CAPTCHA solving, no browser user agent), mark the source **blocked** and try again next run. For
-reliable web and social discovery add a Google Custom Search, Brave Search or SearXNG endpoint.
+**Search providers.** Web, Instagram, LinkedIn and Facebook discovery all go through a search API.
+Every provider whose key is set is used, in this order: Serper.dev (`SERPER_API_KEY`, Google results),
+SerpAPI (`SERPAPI_KEY`), Google Custom Search (`GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX`), Brave
+(`BRAVE_SEARCH_API_KEY`), SearXNG (`SEARXNG_URL`). When a provider refuses the key or runs out of
+credits (401/402/403/429), the rest of the run moves to the next one. With an official provider the
+social sources also search LinkedIn and Facebook event pages, Instagram reels and ideathon posts, and
+ask for posts from the past month only.
+
+Without any key, DuckDuckGo is the fallback, and it shows crawlers a challenge page almost at once.
+We stop at the first one (no retries, no CAPTCHA solving, no browser user agent), mark the source
+**blocked** and try again next run, so web and social sources find nothing until a key is set.
 `SEARXNG_URL` can point at a self-hosted instance whose JSON API is enabled.
+
+**Trending.** Devpost, Unstop, Hack2skill and Luma publish how many people registered or RSVP'd.
+Connectors put that in `interest`; it is left out of the content hash (it changes every run) and
+written to the listing with `$max` on every sighting. The website ranks Trending by that count plus
+saves, register clicks and views on HackathonFinder.
 
 The web source is deliberately deep: it searches a weighted matrix of city, state, college-domain,
 event-platform queries; pages through the best results; follows event-looking links

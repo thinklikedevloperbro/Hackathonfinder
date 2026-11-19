@@ -84,6 +84,7 @@ export const SOURCES: Source[] = [
   { slug: 'dorahacks', name: 'DoraHacks', kind: 'platform', url: 'https://dorahacks.io' },
   { slug: 'lablab', name: 'lablab.ai', kind: 'platform', url: 'https://lablab.ai' },
   { slug: 'kaggle', name: 'Kaggle', kind: 'platform', url: 'https://www.kaggle.com' },
+  { slug: 'hackclub', name: 'Hack Club', kind: 'platform', url: 'https://hackathons.hackclub.com' },
   { slug: 'google', name: 'Google Search', kind: 'search', url: 'https://www.google.com' },
   { slug: 'web', name: 'Web search', kind: 'search', url: 'https://duckduckgo.com' },
   { slug: 'instagram', name: 'Instagram', kind: 'social', url: 'https://www.instagram.com' },

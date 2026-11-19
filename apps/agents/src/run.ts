@@ -241,7 +241,15 @@ export const PIPELINE_VERSION = 3;
 
 /** What the content hash covers: what the source said (not when we asked), and the rules version. */
 function candidateHash(c: RawCandidate): string {
-  return contentHash({ v: PIPELINE_VERSION, externalId: c.externalId, url: c.url, title: c.title, data: c.data, images: c.imageUrls });
+  // Registration counts grow every run; they're written separately (see `interest` below), not hashed.
+  const { interest: _interest, ...data } = c.data;
+  return contentHash({ v: PIPELINE_VERSION, externalId: c.externalId, url: c.url, title: c.title, data, images: c.imageUrls });
+}
+
+/** A sane registration/RSVP count from a source, else undefined. */
+function interestOf(c: RawCandidate): number | undefined {
+  const n = c.data.interest;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 10_000_000 ? Math.round(n) : undefined;
 }
 
 /** Plain JSON copy of what the connector read, for the RawItem (no prototypes, no huge strings). */
@@ -300,6 +308,12 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
   const mutex = new Mutex();
   const sourceResults: ScrapeResult['sources'] = [];
   const touchedListings = new Set<string>();
+  /** Listing id → the highest registration/RSVP count a source stated this run (for Trending). */
+  const interestById = new Map<string, number>();
+  const noteInterest = (id: string, c: RawCandidate) => {
+    const n = interestOf(c);
+    if (n !== undefined && n > (interestById.get(id) ?? 0)) interestById.set(id, n);
+  };
   const touchedRaw: Types.ObjectId[] = [];
   let unchanged = 0;
   let budgetHit = 0;
@@ -547,6 +561,7 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
         state: (live ? 'live' : 'pending') as IHackathon['state'],
         confidence: d.confidence,
         flags: d.flags.slice(0, 10),
+        interest: interestOf(j.c) ?? 0,
       };
       if (!writes) return { doc: { _id: new Types.ObjectId(), slug: slugify(d.title) }, live };
       const slug = await uniqueSlug(Hackathon, d.title);
@@ -642,6 +657,7 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
         if (entry && raw.hackathonId && String(raw.hackathonId) === entry.id && !needsMirror(entry) && !placeholderImage(entry) && (entry.imageUrl || !connector.detail)) {
           unchanged++;
           touchedListings.add(entry.id);
+          noteInterest(entry.id, j.c);
           touchedRaw.push(raw._id);
           return;
         }
@@ -697,6 +713,7 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
         match = index.find(matchQuery(d, j.c));
         const merged = match ? await merge(j, d, match, refresh) : null;
         if (merged) {
+          noteInterest(merged.id, j.c);
           if (merged.action === 'unchanged') {
             unchanged++;
           } else {
@@ -794,6 +811,10 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
 
     if (writes && touchedListings.size) {
       await Hackathon.updateMany({ _id: { $in: [...touchedListings].map((id) => new Types.ObjectId(id)) } }, { $set: { lastChecked: now } });
+    }
+    if (writes && interestById.size) {
+      // $max: with several sources for one event, the biggest stated count wins, and counts never go down.
+      await Hackathon.bulkWrite([...interestById].map(([id, n]) => ({ updateOne: { filter: { _id: new Types.ObjectId(id) }, update: { $max: { interest: n } } } })));
     }
     if (writes && touchedRaw.length) await RawItem.updateMany({ _id: { $in: touchedRaw } }, { $set: { lastSeenAt: now } });
     if (budgetHit) rec.log(`Time budget reached: ${budgetHit} candidates left for the next run.`);

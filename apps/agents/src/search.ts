@@ -25,8 +25,8 @@ export interface SearchProvider {
   /** SOURCES slug for listings found through it: "google" for Google, "web" otherwise. */
   listingSource: string;
   official: boolean;
-  /** Page 0 is the first page; providers that support paging use it for deeper discovery. */
-  search(query: string, opts?: { page?: number }): Promise<SearchResult[]>;
+  /** Page 0 is the first page; providers that support paging use it for deeper discovery. `recent` asks for the past month only (social posts). */
+  search(query: string, opts?: { page?: number; recent?: boolean }): Promise<SearchResult[]>;
 }
 
 const DDG = 'https://html.duckduckgo.com/html/';
@@ -222,10 +222,164 @@ export function searxng(http: Http, env: NodeJS.ProcessEnv): SearchProvider | nu
   };
 }
 
-/** Keys that switch search to an official API (any one provider is enough). */
-export const SEARCH_KEYS = ['GOOGLE_CSE_KEY', 'GOOGLE_CSE_CX', 'BRAVE_SEARCH_API_KEY', 'SEARXNG_URL'];
+interface SerperOrganic {
+  link?: string;
+  title?: string;
+  snippet?: string;
+  date?: string;
+  imageUrl?: string;
+}
 
-/** Google when its keys are set, then Brave, then SearXNG, else DuckDuckGo. */
+/** Organic results from Serper.dev (Google results as JSON). A dated result keeps its date in the snippet, like Google shows it. */
+export function parseSerper(json: { organic?: SerperOrganic[] }): SearchResult[] {
+  return (json.organic ?? [])
+    .map((r) => ({
+      url: absoluteUrl(r.link) ?? '',
+      title: cleanLine(r.title, 200),
+      snippet: cleanLine(r.date && r.snippet && !r.snippet.startsWith(r.date) ? `${r.date} — ${r.snippet}` : r.snippet, 600),
+      image: absoluteUrl(r.imageUrl),
+    }))
+    .filter((r) => r.url);
+}
+
+/** Search operators the free Serper plan refuses ("Query pattern not allowed for free accounts"). */
+const OPERATOR = /\b(site|inurl|intitle|filetype):|"/i;
+
+/**
+ * The same search in plain words: `site:linkedin.com/posts hackathon Pune` → `linkedin posts
+ * hackathon Pune`, quotes dropped. Google still ranks that network's pages first, and the
+ * connectors keep only real post and event links, so the results stay on target.
+ */
+export function plainQuery(query: string): string {
+  return query
+    .replace(/\bsite:(?:www\.)?([a-z0-9-]+)(?:\.[a-z.]+)?(\/[^\s]*)?/gi, (_m, name: string, path?: string) => {
+      const section = (path ?? '').split('/').filter((p) => /^[a-z]{3,12}$/i.test(p) && !/^(p|reel|tv)$/i.test(p))[0];
+      return section ? `${name} ${section}` : name;
+    })
+    .replace(/\b(inurl|intitle|filetype):/gi, '')
+    .replace(/"/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Per run (Http client): the free plan refused an operator once, so every query goes in plain words. */
+const serperPlain = new WeakSet<Http>();
+
+/**
+ * Serper.dev (SERPER_API_KEY): Google's results through an official API, with India as the
+ * location. Paid keys may use `site:`; free keys answer 400 to operators, so after the first
+ * refusal the run sends plain-word queries instead (one retry, not a new attempt per query).
+ */
+export function serper(http: Http, env: NodeJS.ProcessEnv): SearchProvider | null {
+  const key = env.SERPER_API_KEY?.trim();
+  if (!key) return null;
+  http.setHostDelay('google.serper.dev', 300);
+  const ask = async (q: string, opts?: { page?: number; recent?: boolean }) => {
+    const body = { q, gl: 'in', hl: 'en', num: 20, page: Math.max(0, opts?.page ?? 0) + 1, ...(opts?.recent ? { tbs: 'qdr:m' } : {}) };
+    const json = await http.fetchJson<{ organic?: SerperOrganic[] }>('https://google.serper.dev/search', {
+      officialApi: true,
+      retries: 1,
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'x-api-key': key, 'content-type': 'application/json' },
+    });
+    return parseSerper(json);
+  };
+  return {
+    id: 'serper',
+    listingSource: 'google',
+    official: true,
+    async search(query, opts) {
+      if (serperPlain.has(http) || !OPERATOR.test(query)) return ask(serperPlain.has(http) ? plainQuery(query) : query, opts);
+      try {
+        return await ask(query, opts);
+      } catch (err) {
+        if ((err as { status?: number })?.status !== 400) throw err;
+        serperPlain.add(http);
+        return ask(plainQuery(query), opts);
+      }
+    },
+  };
+}
+
+interface SerpApiOrganic {
+  link?: string;
+  title?: string;
+  snippet?: string;
+  date?: string;
+  thumbnail?: string;
+}
+
+export function parseSerpApi(json: { organic_results?: SerpApiOrganic[] }): SearchResult[] {
+  return parseSerper({ organic: (json.organic_results ?? []).map((r) => ({ link: r.link, title: r.title, snippet: r.snippet, date: r.date, imageUrl: r.thumbnail })) });
+}
+
+/** SerpAPI (SERPAPI_KEY): Google results through SerpAPI's official API. */
+export function serpApi(http: Http, env: NodeJS.ProcessEnv): SearchProvider | null {
+  const key = env.SERPAPI_KEY?.trim();
+  if (!key) return null;
+  http.setHostDelay('serpapi.com', 500);
+  return {
+    id: 'serpapi',
+    listingSource: 'google',
+    official: true,
+    async search(query, opts) {
+      const q = new URLSearchParams({ engine: 'google', q: query, gl: 'in', hl: 'en', num: '20', start: String(Math.max(0, opts?.page ?? 0) * 20), api_key: key });
+      if (opts?.recent) q.set('tbs', 'qdr:m');
+      const json = await http.fetchJson<{ organic_results?: SerpApiOrganic[] }>(`https://serpapi.com/search.json?${q}`, { officialApi: true, retries: 1 });
+      return parseSerpApi(json);
+    },
+  };
+}
+
+/** Keys that switch search to an official API (any one provider is enough). */
+export const SEARCH_KEYS = ['SERPER_API_KEY', 'SERPAPI_KEY', 'GOOGLE_CSE_KEY', 'GOOGLE_CSE_CX', 'BRAVE_SEARCH_API_KEY', 'SEARXNG_URL'];
+
+/** An error that means this provider is done for the run (bad key, quota or credits used up, rate limited). */
+function providerExhausted(err: unknown): boolean {
+  if (err instanceof BlockedError) return true;
+  const status = (err as { status?: number })?.status;
+  if (typeof status === 'number') return status === 401 || status === 402 || status === 403 || status === 429;
+  return /\b(401|402|403|429)\b|quota|credits?|rate.?limit|unauthori[sz]ed|forbidden/i.test(String((err as Error)?.message ?? err));
+}
+
+/** Per run (Http client): providers that ran out, so every connector skips them. */
+const exhausted = new WeakMap<Http, Set<string>>();
+
+/**
+ * Every configured provider in order of quality (Serper, SerpAPI, Google Custom Search,
+ * Brave, SearXNG, then DuckDuckGo). A query goes to the first one still working; when a
+ * provider's key is refused or its quota runs out, the rest of the run moves on to the next.
+ */
 export function searchProvider(http: Http, env: NodeJS.ProcessEnv): SearchProvider {
-  return googleCse(http, env) ?? braveSearch(http, env) ?? searxng(http, env) ?? duckDuckGo(http);
+  const chain = [serper(http, env), serpApi(http, env), googleCse(http, env), braveSearch(http, env), searxng(http, env)].filter((p): p is SearchProvider => p !== null);
+  // DuckDuckGo only when nothing official is set up: it blocks automated queries almost at once.
+  if (!chain.length) chain.push(duckDuckGo(http));
+  if (chain.length === 1) return chain[0];
+  if (!exhausted.has(http)) exhausted.set(http, new Set());
+  const out = exhausted.get(http)!;
+  const current = () => chain.find((p) => !out.has(p.id)) ?? chain[chain.length - 1];
+  return {
+    get id() {
+      return current().id;
+    },
+    get listingSource() {
+      return current().listingSource;
+    },
+    official: true,
+    async search(query, opts) {
+      let lastErr: unknown;
+      for (const p of chain) {
+        if (out.has(p.id)) continue;
+        try {
+          return await p.search(query, opts);
+        } catch (err) {
+          lastErr = err;
+          if (!providerExhausted(err)) throw err;
+          out.add(p.id);
+        }
+      }
+      throw lastErr ?? new BlockedError('every search provider is out of quota or refused the key');
+    },
+  };
 }

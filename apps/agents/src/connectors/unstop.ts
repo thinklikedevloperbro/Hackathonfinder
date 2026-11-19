@@ -157,6 +157,7 @@ export function unstopCandidate(item: Obj): RawCandidate | null {
     eligibility: eligibility.length ? eligibility : undefined,
     logoUrl: firstImage(item.logoUrl2, org.logoUrl2, org.logoUrl),
     registrationUrl: pageUrl,
+    interest: num(item.registerCount),
   };
   return { externalId: id, url: pageUrl, title, text: [title, description].join('\n\n'), data, imageUrls: [] };
 }

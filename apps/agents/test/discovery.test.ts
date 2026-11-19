@@ -72,9 +72,12 @@ describe('sitemaps', () => {
   it('rotates sitemap seeds and uses platform-specific shapes', () => {
     const seeds = sitemapSeedsForRun(NOW, 4);
     expect(seeds).toHaveLength(4);
-    const luma = sitemapSeedsForRun(NOW, 10).find((s) => s.source === 'luma');
-    expect(luma?.filter?.('https://lu.ma/abc123')).toBe(true);
-    expect(luma?.filter?.('https://lu.ma/discover')).toBe(false);
+    const all = sitemapSeedsForRun(NOW, 10);
+    const meetup = all.find((s) => s.source === 'meetup');
+    expect(meetup?.filter?.('https://www.meetup.com/gdg-pune/events/312345678/')).toBe(true);
+    expect(meetup?.filter?.('https://www.meetup.com/gdg-pune/')).toBe(false);
+    // Platforms with their own connector (or a bot wall) are not read through sitemaps.
+    expect(all.some((s) => ['luma', 'hack2skill', 'dorahacks'].includes(s.source))).toBe(false);
   });
 });
 
