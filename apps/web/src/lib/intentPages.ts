@@ -13,7 +13,7 @@ import type { ListingCopy } from './listingCopy';
  * instead of repeating one template across every URL.
  */
 
-export type IntentSlug = 'online' | 'in-person' | 'free' | 'prizes' | 'beginner' | 'closing' | 'new';
+export type IntentSlug = 'online' | 'in-person' | 'free' | 'prizes' | 'beginner' | 'closing' | 'new' | 'tech';
 
 export interface IntentPage {
   path: string;
@@ -468,6 +468,65 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
           {
             q: 'Can I list a hackathon that is not on HackathonFinder?',
             a: 'Yes. Use the submit page to add an event. It is free, and every submission is reviewed before it goes live so the listings stay accurate.',
+          },
+        ],
+      };
+    },
+  },
+  tech: {
+    path: '/events',
+    metaTitle: 'Coding & Tech Events in India 2026: DevFests, Meetups, Workshops',
+    metaDescription:
+      'Upcoming coding and tech events in India: DevFests, GDG and AI meetups, coding workshops, study jams and developer conferences, with dates, venues and the official RSVP link.',
+    keywords: ['coding events in india', 'tech events in india', 'devfest 2026', 'gdg events', 'developer meetups', 'tech meetups near me', 'tech conferences india', 'ai meetups', 'coding workshops'],
+    heroTitle: 'Coding & tech',
+    heroAccent: 'events',
+    heroIntro: (count) =>
+      count > 0
+        ? `${plural(count, 'tech event')} coming up: DevFests, GDG and AI meetups, developer conferences and coding workshops. Not hackathons, but the rooms where you meet the people you will build with next.`
+        : 'No tech events are listed right now. We look for DevFests, GDG and AI meetups and developer conferences in Indian cities every day, so new ones appear soon after they are announced.',
+    base: { types: ['tech-event'] },
+    jsonLdName: 'Coding and tech events in India',
+    guides: [
+      { href: '/hackathons', label: 'Upcoming hackathons' },
+      { href: '/teams', label: 'Find teammates on Team Finder' },
+      { href: '/calendar', label: 'Hackathon calendar' },
+    ],
+    copy: (items) => {
+      const open = openEvents(items);
+      const count = open.length;
+      const cities = citiesOf(open, 4);
+      const free = open.filter((h) => h.fee === 0).length;
+      const next = [...open].sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate))[0];
+      return {
+        title: 'Tech events: DevFests, meetups and conferences',
+        paragraphs: count
+          ? [
+              `${plural(count, 'tech event')} ${count === 1 ? 'is' : 'are'} coming up${cities.length ? `, in ${join(cities)}` : ''}. ${free > 0 ? `${free} ${free === 1 ? 'is' : 'are'} free to attend` : 'Each listing states whether there is a fee'}, and every listing links to the organizer's own RSVP page.`,
+              next
+                ? `The next one starts on ${formatDay(next.startDate)}. Community events like DevFests and GDG meetups fill up fast, so RSVP as soon as you know you can go: seats are usually confirmed in the order people register.`
+                : 'Community events like DevFests and GDG meetups fill up fast, so RSVP as soon as you know you can go: seats are usually confirmed in the order people register.',
+              'Go with a question, not a pitch. Talks show what teams are building, and the hallway is where hackathon teams form: bring a project idea and leave with two people who want to build it with you.',
+            ]
+          : [
+              'There are no tech events in our listings right now. We look for DevFests, GDG and AI meetups, developer conferences and coding workshops in Indian cities every day.',
+              'In the meantime, the hackathon list and the calendar show every upcoming event you can build at.',
+            ],
+        faqs: [
+          {
+            q: 'What counts as a tech event here?',
+            a: 'Coding and developer events that are not hackathons: Google DevFests and other GDG events, AI and developer meetups, tech conferences, study jams and coding workshops. Hackathons, ideathons and coding contests have their own pages.',
+          },
+          {
+            q: 'Are these events free?',
+            a:
+              free > 0
+                ? `Most community events are. ${free} of the ${count} upcoming events are free to attend; each listing states the cost before you RSVP.`
+                : 'Most community events are free, and conferences may charge for a ticket. Each listing states the cost before you RSVP.',
+          },
+          {
+            q: 'Do you list online webinars?',
+            a: 'Only online events run by communities in India. We list in-person events in Indian cities first, because that is where meeting people pays off most.',
           },
         ],
       };

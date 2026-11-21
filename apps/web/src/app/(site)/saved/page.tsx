@@ -12,7 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default async function SavedPage() {
-  const { items } = await getHackathons();
+  // A saved DevFest or meetup belongs here too.
+  const { items } = await getHackathons(undefined, 'all');
   return (
     <>
       <PageHero title="Your hackathon"

@@ -131,6 +131,14 @@ export class DedupeIndex {
     return this.entries.size;
   }
 
+  /** True when a listing other than `exceptId` already shows this picture (a site's default share card). */
+  usesImage(imageUrl: string, exceptId?: string): boolean {
+    for (const e of this.entries.values()) {
+      if (e.id !== exceptId && (e.sourceImageUrl === imageUrl || e.imageUrl === imageUrl)) return true;
+    }
+    return false;
+  }
+
   find(q: MatchQuery): Match | null {
     const url = isBareDomain(q.url) ? '' : normalizeUrl(q.url);
     const reg = q.registrationUrl && !isBareDomain(q.registrationUrl) ? normalizeUrl(q.registrationUrl) : '';

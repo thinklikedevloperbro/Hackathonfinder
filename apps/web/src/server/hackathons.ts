@@ -1,7 +1,7 @@
 import 'server-only';
 import { revalidateTag, unstable_cache } from 'next/cache';
 import { connectDb, Hackathon, isDbConfigured, toHackathon } from '@hackathonfinder/db';
-import { computeStatus, daysUntil, type Hackathon as Listing } from '@hackathonfinder/shared';
+import { computeStatus, daysUntil, isTechEvent, type Hackathon as Listing } from '@hackathonfinder/shared';
 import type { HackathonSnapshot, HackathonView } from '@/lib/hackathons';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -48,28 +48,39 @@ export function listingsChanged(): void {
 }
 
 /**
- * Every live listing with its status worked out for "now". Statuses are computed per request, so
- * deadlines are exact even when the documents come from the cache. Without a database configured
- * the list is empty: we never show made-up events.
+ * Which listings a page wants. Hackathon pages, counts and digests get hackathon-style events
+ * only (the default); tech events (DevFests, meetups, conferences) appear only where asked for:
+ * the Tech events page, the explorer's Type filter, saved lists, the sitemap and their own pages.
  */
-export async function getHackathons(now: Date = new Date()): Promise<HackathonSnapshot> {
+export type ListingScope = 'hackathons' | 'tech' | 'all';
+
+const inScope = (scope: ListingScope) => (h: Listing) => (scope === 'all' ? true : scope === 'tech' ? isTechEvent(h.type) : !isTechEvent(h.type));
+
+/**
+ * Every live listing in `scope` with its status worked out for "now". Statuses are computed per
+ * request, so deadlines are exact even when the documents come from the cache. Without a database
+ * configured the list is empty: we never show made-up events.
+ */
+export async function getHackathons(now: Date = new Date(), scope: ListingScope = 'hackathons'): Promise<HackathonSnapshot> {
   if (!isDbConfigured()) return { nowIso: now.toISOString(), items: [] };
   const cutoff = new Date(now.getTime() - KEEP_FINISHED_DAYS * DAY);
   cutoff.setUTCHours(0, 0, 0, 0);
   const listings = await loadListings(cutoff.toISOString());
-  return { nowIso: now.toISOString(), items: listings.map((h) => view(h, now)) };
+  return { nowIso: now.toISOString(), items: listings.filter(inScope(scope)).map((h) => view(h, now)) };
 }
 
-/** One listing by slug, plus the full list (for "similar" and related sections). */
+/** One listing by slug (hackathon or tech event), plus the listings of its kind (for "similar" and related sections). */
 export async function getHackathon(slug: string, now: Date = new Date()) {
-  const snapshot = await getHackathons(now);
-  let item = snapshot.items.find((h) => h.slug === slug);
+  const all = await getHackathons(now, 'all');
+  let item = all.items.find((h) => h.slug === slug);
   // Older finished events aren't in the snapshot, but their pages should still open.
   if (!item && isDbConfigured()) {
     const doc = await Hackathon.findOne({ slug, state: 'live', flags: { $ne: 'sample' } }).lean();
     if (doc) item = view(toHackathon(doc), now);
   }
-  return item ? { ...snapshot, item } : null;
+  if (!item) return null;
+  const kind = inScope(isTechEvent(item.type) ? 'tech' : 'hackathons');
+  return { ...all, items: all.items.filter(kind), item };
 }
 
 /** Counts a view of an event page. Fire-and-forget; never blocks rendering. */

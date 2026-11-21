@@ -27,8 +27,9 @@ export function intentMetadata(slug: IntentSlug): Metadata {
  */
 export default async function IntentPageView({ slug, searchParams }: { slug: IntentSlug; searchParams: SearchParams }) {
   const cfg = INTENT_PAGES[slug];
-  const { items } = await getHackathons();
   const base = { ...DEFAULT_FILTERS, ...cfg.base };
+  // The Tech events page reads tech events; every other intent page reads hackathons only.
+  const { items } = await getHackathons(undefined, base.types.includes('tech-event') ? 'tech' : 'hackathons');
   const list = applyFilters(items, base);
   const copy = cfg.copy(items);
   const name = cfg.heroAccent ? `${cfg.heroTitle} ${cfg.heroAccent}` : cfg.heroTitle;
@@ -38,7 +39,7 @@ export default async function IntentPageView({ slug, searchParams }: { slug: Int
       <JsonLd
         data={[
           breadcrumbJsonLd([
-            { name: 'Hackathons', path: '/hackathons' },
+            ...(base.types.includes('tech-event') ? [] : [{ name: 'Hackathons', path: '/hackathons' }]),
             { name, path: cfg.path },
           ]),
           itemListJsonLd(cfg.jsonLdName, list),

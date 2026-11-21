@@ -19,6 +19,7 @@ const COLUMNS = [
       { href: '/hackathons-with-prizes', label: 'With prizes' },
       { href: '/beginner-friendly-hackathons', label: 'For beginners' },
       { href: '/closing-soon', label: 'Closing soon' },
+      { href: '/events', label: 'Coding & tech events' },
       { href: '/calendar', label: 'Calendar' },
       { href: '/saved', label: 'Saved' },
     ],
@@ -73,7 +74,7 @@ export default function Footer() {
       <div className="rail-track opacity-80" aria-hidden="true" />
       <div className="container-page grid gap-10 pb-12 pt-12 lg:grid-cols-[1.1fr_3fr]">
         <div className="space-y-5">
-          <Logo size="lg" />
+          <Logo size="lg" mark />
           <p className="max-w-xs text-[15px] leading-6 text-muted">
             {siteConfig.tagline} We find hackathons across the internet so you can spend your time building, not searching.
           </p>

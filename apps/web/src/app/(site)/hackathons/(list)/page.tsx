@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/seo';
 import Explorer from '@/components/hackathon/Explorer';
 import { PageHero } from '@/components/ui';
+import { isTechEvent } from '@hackathonfinder/shared';
 import { openOnly } from '@/lib/hackathons';
 import { getHackathons } from '@/server/hackathons';
 import { parseFilters } from '@/lib/filters';
@@ -21,13 +22,14 @@ export default async function HackathonsPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  const { items } = await getHackathons();
+  // Everything, so the Type filter can show tech events; with no type picked the explorer shows hackathons only.
+  const { items } = await getHackathons(undefined, 'all');
   const initial = parseFilters(searchParams);
 
   return (
     <>
       <PageHero title="Explore hackathons"
-        description={`${openOnly(items).length} events are open for registration right now. Filter by what matters to you and register on the official page.`}
+        description={`${openOnly(items.filter((h) => !isTechEvent(h.type))).length} events are open for registration right now. Filter by what matters to you and register on the official page.`}
       />
       <section className="bg-surface py-8">
         <div className="container-page">

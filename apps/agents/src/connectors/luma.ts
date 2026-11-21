@@ -1,3 +1,4 @@
+import { isTechEventTitle } from '@hackathonfinder/ai';
 import { CITIES, type City } from '@hackathonfinder/shared';
 import { errorMessage } from '../errors';
 import { HACKATHON_WORDS, cleanLine } from '../text';
@@ -5,13 +6,16 @@ import type { CandidateData, Connector, ConnectorContext, RawCandidate } from '.
 import { arr, firstImage, isObj, num, str, type Obj } from './util';
 
 // Luma (lu.ma) is where most startup and company hackathons in Indian cities are listed
-// now (Bengaluru, Mumbai, Delhi NCR, Hyderabad, Pune). Its public discover API, the one
+// now (Bengaluru, Mumbai, Delhi NCR, Hyderabad, Pune), along with DevFests, GDG and AI
+// meetups, developer conferences and coding workshops (listed as tech events). Its public discover API, the one
 // lu.ma/discover uses, takes a search term and a point, and returns nearby public events
 // with exact venue coordinates, IST times, the cover and the RSVP count. robots.txt on
 // api.lu.ma only disallows /insights/. We ask once per city and term, a second apart.
 
 const API = 'https://api.lu.ma/discover/get-paginated-events';
 const TERMS = ['hackathon', 'buildathon', 'ideathon'];
+/** Searches for coding and tech events that aren't hackathons (kept only in person, in India). */
+const TECH_TERMS = ['devfest', 'gdg', 'developer', 'ai', 'tech'];
 const PAGE_SIZE = 50;
 
 /**
@@ -27,16 +31,20 @@ const EVENT_TITLE = new RegExp(
 const NOT_AN_EVENT = /\b(call for|evangelists?|ambassadors?|volunteers?|mentors? wanted|judges? wanted|watch party|after ?party|demo day viewing)\b/i;
 
 export const isLumaHackathon = (title: string) => EVENT_TITLE.test(title) && !NOT_AN_EVENT.test(title);
+/** A DevFest, developer meetup, tech conference or coding workshop (not a hackathon). */
+export const isLumaTechEvent = (title: string) => !isLumaHackathon(title) && !NOT_AN_EVENT.test(title) && isTechEventTitle(title);
 
 const MODES: Record<string, CandidateData['mode']> = { offline: 'offline', online: 'online', hybrid: 'hybrid' };
 
-/** One discover entry as a candidate, or null when it isn't a hackathon or is in person abroad. */
+/** One discover entry as a candidate, or null when it isn't a hackathon or tech event, or is in person abroad. */
 export function lumaCandidate(entry: Obj): RawCandidate | null {
   const ev = isObj(entry.event) ? entry.event : null;
   if (!ev) return null;
   const title = cleanLine(str(ev.name), 140);
   const slug = str(ev.url, 120);
-  if (!title || !slug || !/^[a-z0-9-]+$/i.test(slug) || !isLumaHackathon(title)) return null;
+  if (!title || !slug || !/^[a-z0-9-]+$/i.test(slug)) return null;
+  const tech = isLumaTechEvent(title);
+  if (!tech && !isLumaHackathon(title)) return null;
   if (str(ev.visibility) && ev.visibility !== 'public') return null;
 
   const geo = isObj(ev.geo_address_info) ? ev.geo_address_info : {};
@@ -45,6 +53,8 @@ export function lumaCandidate(entry: Obj): RawCandidate | null {
   const inIndia = String(geo.country_code ?? '').toUpperCase() === 'IN' || /^india$/i.test(String(geo.country ?? ''));
   // In-person events abroad are rejected by the pipeline anyway; skip them here to save work.
   if (mode !== 'online' && !inIndia) return null;
+  // Tech events only in person in India: Luma's online ones are an endless stream of webinars from anywhere.
+  if (tech && mode === 'online') return null;
 
   const calendar = isObj(entry.calendar) ? entry.calendar : {};
   const hosts = arr(entry.hosts).filter(isObj);
@@ -56,6 +66,7 @@ export function lumaCandidate(entry: Obj): RawCandidate | null {
 
   const data: CandidateData = {
     title,
+    type: tech ? 'tech-event' : undefined,
     organizer: cleanLine(str(calendar.name) ?? str(hosts[0]?.name), 140) || undefined,
     mode,
     city: mode !== 'online' ? str(geo.city, 80) : undefined,
@@ -92,7 +103,7 @@ export const luma: Connector = {
   name: 'Luma',
   kind: 'events',
   defaultSchedule: '0 2,14 * * *',
-  description: 'Hackathons, buildathons and AI challenges on Luma near every Indian tech city (public discover API: venue, IST times, cover, RSVP count).',
+  description: 'Hackathons, buildathons and AI challenges on Luma near every Indian tech city, plus in-person DevFests, GDG and AI meetups and developer conferences as tech events (public discover API: venue, IST times, cover, RSVP count).',
   trust: 0.85,
   extract: 'missing',
   async fetch(ctx: ConnectorContext): Promise<RawCandidate[]> {
@@ -101,8 +112,9 @@ export const luma: Connector = {
     const cities = lumaCities(ctx.source.config);
     let asked = 0;
     let failed = 0;
+    const terms = ctx.source.config.techEvents === false ? TERMS : [...TERMS, ...TECH_TERMS];
     for (const city of cities) {
-      for (const term of TERMS) {
+      for (const term of terms) {
         if (out.size >= ctx.limit) break;
         asked++;
         ctx.progress?.(`Luma: ${city.name} · ${term}`);
@@ -121,7 +133,8 @@ export const luma: Connector = {
         }
       }
     }
-    ctx.log(`luma: ${out.size} hackathons from ${asked} searches across ${cities.length} cities`);
+    const techCount = [...out.values()].filter((c) => c.data.type === 'tech-event').length;
+    ctx.log(`luma: ${out.size - techCount} hackathons and ${techCount} tech events from ${asked} searches across ${cities.length} cities`);
     return [...out.values()].slice(0, ctx.limit);
   },
 };

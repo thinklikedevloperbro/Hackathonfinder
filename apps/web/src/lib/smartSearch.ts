@@ -85,6 +85,7 @@ const RULES: Rule[] = [
   type('case-competition', 'case competitions?|case study'),
   type('open-source', 'open[- ]source'),
   type('build-challenge', 'build challenges?'),
+  type('tech-event', 'tech events?|meetups?|dev ?fests?|gdg|conferences?|workshops?|study jams?'),
   { pattern: /\b(beginners?|first[- ]timers?|newbies?|first hackathon)\b/, apply: (f) => void (f.beginner = true), label: () => 'Beginner-friendly' },
   { pattern: /\b(women|girls|female)\b/, apply: (f) => void (f.eligibility = 'women-only'), label: () => 'Women-only' },
   { pattern: /\b(professionals?|working)\b/, apply: (f) => void (f.eligibility = 'professionals'), label: () => 'Professionals' },

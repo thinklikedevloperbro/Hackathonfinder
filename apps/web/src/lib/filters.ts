@@ -6,6 +6,7 @@ import {
   cityName,
   distanceFrom,
   eventTypeLabel,
+  isTechEvent,
   prizeInInr,
   themeName,
   type EventType,
@@ -210,7 +211,8 @@ export function applyFilters(items: HackathonView[], f: Filters, origin?: LatLng
       matchesStatus(h, f.status) &&
       (!f.city || (f.city === 'online' ? h.mode === 'online' : h.city === f.city)) &&
       (!f.modes.length || f.modes.includes(h.mode)) &&
-      (!f.types.length || f.types.includes(h.type)) &&
+      // No type chosen means hackathon-style events; tech events show only when picked.
+      (f.types.length ? f.types.includes(h.type) : !isTechEvent(h.type)) &&
       (!f.themes.length || f.themes.some((t) => h.themes.includes(t))) &&
       (f.fee === 'any' || (f.fee === 'free' ? h.fee === 0 : h.fee > 0)) &&
       // An unknown team size matches neither 'solo' nor 'team'.
@@ -239,8 +241,8 @@ export function applyFilters(items: HackathonView[], f: Filters, origin?: LatLng
 export function activeFilterCount(f: Filters, base: Filters = DEFAULT_FILTERS): number {
   return (
     (f.city !== base.city ? 1 : 0) +
-    f.modes.length +
-    f.types.length +
+    f.modes.filter((m) => !base.modes.includes(m)).length +
+    f.types.filter((t) => !base.types.includes(t)).length +
     f.themes.length +
     (f.status !== base.status ? 1 : 0) +
     (f.fee !== base.fee ? 1 : 0) +

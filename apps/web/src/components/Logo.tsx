@@ -3,10 +3,11 @@ import { BrandMark } from '@/components/BrandMark';
 import { cn } from '@/lib/cn';
 
 /**
- * The ticket mark beside the wordmark, "HACKATHONFINDER" on a station signboard (a yellow
- * plate with a black inset rule). `dark` is kept for older callers; both read on any background.
+ * The wordmark, "HACKATHONFINDER" on a station signboard (a yellow plate with a black inset
+ * rule). `mark` adds the ticket icon beside it (the footer uses it; the navbar doesn't).
+ * `dark` is kept for older callers; the plate reads on any background.
  */
-export function Logo({ size = 'md' }: { dark?: boolean; size?: 'md' | 'lg' }) {
+export function Logo({ size = 'md', mark = false }: { dark?: boolean; size?: 'md' | 'lg'; mark?: boolean }) {
   return (
     <Link
       href="/"
@@ -14,7 +15,7 @@ export function Logo({ size = 'md' }: { dark?: boolean; size?: 'md' | 'lg' }) {
       aria-label="HackathonFinder home"
       translate="no"
     >
-      <BrandMark className={cn('shrink-0', size === 'md' ? 'h-10 w-10' : 'h-14 w-14')} />
+      {mark && <BrandMark className={cn('shrink-0', size === 'md' ? 'h-10 w-10' : 'h-14 w-14')} />}
       <span className={cn('station-board flex flex-col items-center', size === 'md' ? 'px-3 py-[7px]' : 'px-5 py-3')}>
         <span
           className={cn(

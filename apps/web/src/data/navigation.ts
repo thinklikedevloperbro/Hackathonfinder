@@ -10,6 +10,7 @@ import {
   MapPin,
   Megaphone,
   MessagesSquare,
+  Mic,
   Newspaper,
   Sprout,
   Trophy,
@@ -44,6 +45,9 @@ export const NAV_HACKATHONS: NavGroup = {
     { label: 'Closing soon', href: '/closing-soon', description: 'Deadlines in the next few days', icon: Flame },
   ],
 };
+
+/** Coding and tech events (DevFests, meetups, workshops): their own place, next to the hackathons. */
+export const NAV_EVENTS: NavItem = { label: 'Events', href: '/events', description: 'DevFests, meetups, coding workshops and conferences', icon: Mic };
 
 export const NAV_COMMUNITY: NavGroup = {
   label: 'Community',

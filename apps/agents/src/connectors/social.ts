@@ -261,6 +261,7 @@ function socialConnector(net: Network, extra?: Partial<Connector>): Connector {
     name: net.label,
     kind: 'social',
     defaultSchedule: '0 2,8,14,20 * * *',
+    usesSearch: true,
     description: `${net.label} posts found through web search; complete event details publish as unverified listings (we never crawl ${net.label}).`,
     optionalEnv: SEARCH_KEYS,
     trust: 0.4,

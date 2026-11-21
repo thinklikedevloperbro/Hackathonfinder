@@ -109,6 +109,16 @@ describe('Luma', () => {
   it('keeps online events from anywhere', () => {
     expect(lumaCandidate(lumaEntry({ location_type: 'online' }, {}))?.data).toMatchObject({ mode: 'online', country: 'Global' });
   });
+
+  it('keeps in-person DevFests, GDG and AI meetups in India as tech events, never online ones', () => {
+    expect(lumaCandidate(lumaEntry({ name: 'DevFest Bengaluru 2026' }))?.data).toMatchObject({ type: 'tech-event', mode: 'offline', city: 'Bengaluru' });
+    expect(lumaCandidate(lumaEntry({ name: 'GDG Cloud Bangalore: Build with AI' }))?.data.type).toBe('tech-event');
+    expect(lumaCandidate(lumaEntry({ name: 'AI Meetup Whitefield' }))?.data.type).toBe('tech-event');
+    // A hackathon stays a hackathon (the pipeline infers its exact type).
+    expect(lumaCandidate(lumaEntry({ name: 'DevFest Hackathon 2026' }))?.data.type).toBeUndefined();
+    expect(lumaCandidate(lumaEntry({ name: 'DevFest Bengaluru 2026', location_type: 'online' }, {}))).toBeNull();
+    expect(lumaCandidate(lumaEntry({ name: 'Founders Mixer Bengaluru' }))).toBeNull();
+  });
 });
 
 describe('Hack2skill', () => {
@@ -156,5 +166,52 @@ describe('social post titles', () => {
     expect(socialTitle("Vijay Prajapati's Post", 'Excited to share that HackHyd 4.0 Hackathon is here. Register by 30 Nov.')).toMatch(/HackHyd 4.0 Hackathon/);
     expect(socialTitle('Hackathons & Internships (@opxhub) · November 17, 2026', 'Follow us for updates')).toBe('');
     expect(socialTitle('HACK WITH HYDERABAD 4.0 IS HERE! - Instagram', '')).toMatch(/HACK WITH HYDERABAD 4\.0/);
+  });
+});
+
+describe('Google Developer Groups', () => {
+  const base = 'https://gdg.community.dev/events/details/';
+  it('keeps events of chapters in India, named after the chapter', async () => {
+    const { gdgListCandidate, chapterName, isIndianChapter } = await import('../src/connectors/gdg');
+    expect(isIndianChapter('google-gdg-pune')).toBe(true);
+    expect(isIndianChapter('google-gdg-cloud-bengaluru')).toBe(true);
+    expect(isIndianChapter('google-gdg-on-campus-vidyavardhinis-college-of-engineering-and-technology-vasai-india')).toBe(true);
+    expect(isIndianChapter('google-gdg-sydney')).toBe(false);
+    expect(isIndianChapter('google-gdg-on-campus-university-of-washington-seattle-united-states')).toBe(false);
+    expect(chapterName('google-gdg-cloud-bengaluru')).toBe('GDG Cloud Bengaluru');
+    const c = gdgListCandidate(`${base}google-gdg-gwalior-presents-devfest-gwalior-2026/`)!;
+    expect(c).toMatchObject({ title: 'DevFest Gwalior', data: { organizer: 'GDG Gwalior', type: 'tech-event' } });
+    expect(gdgListCandidate(`${base}google-gdg-sydney-presents-devfest-extended/`)).toBeNull();
+  });
+
+  it('reads the event page: dates, venue, banner; a tech event unless it is a hackathon', async () => {
+    const { gdgApplyEvent, gdgListCandidate } = await import('../src/connectors/gdg');
+    const ev = {
+      '@type': 'Event',
+      name: 'DevFest Gwalior 2026',
+      startDate: '2026-12-26T09:00:00+05:30',
+      endDate: '2026-12-26T18:00:00+05:30',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: { '@type': 'Place', name: 'ITM University', address: { '@type': 'PostalAddress', addressLocality: 'Gwalior', addressRegion: 'Madhya Pradesh', addressCountry: 'IN' } },
+      image: ['https://res.cloudinary.com/startup-grind/image/upload/v1/devfest.png'],
+      offers: { '@type': 'Offer', url: 'https://forms.gle/abc' },
+    };
+    const c = gdgApplyEvent(gdgListCandidate(`${base}google-gdg-gwalior-presents-devfest-gwalior-2026/`)!, ev);
+    expect(c.data).toMatchObject({
+      title: 'DevFest Gwalior 2026',
+      type: 'tech-event',
+      mode: 'offline',
+      city: 'Gwalior',
+      country: 'India',
+      organizer: 'GDG Gwalior',
+      imageUrl: 'https://res.cloudinary.com/startup-grind/image/upload/v1/devfest.png',
+      registrationUrl: `${base}google-gdg-gwalior-presents-devfest-gwalior-2026/`,
+      registrationDeadline: '2026-12-26T09:00:00+05:30',
+      deadlineAssumed: true,
+    });
+    const hack = gdgApplyEvent(gdgListCandidate(`${base}google-gdg-pune-presents-gdg-pune-hackathon/`)!, { ...ev, name: 'GDG Pune Hackathon 2026' });
+    expect(hack.data.type).toBeUndefined();
+    const online = gdgApplyEvent(gdgListCandidate(`${base}google-gdg-pune-presents-study-jam/`)!, { ...ev, name: 'Cloud Study Jam', eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode', location: { '@type': 'VirtualLocation', url: 'https://meet.example' } });
+    expect(online.data).toMatchObject({ mode: 'online', country: 'India', type: 'tech-event' });
   });
 });

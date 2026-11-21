@@ -22,12 +22,14 @@ import {
   eventPoint,
   eventTypeLabel,
   isRegistrationOpen,
+  isTechEvent,
   modeLabel,
   sourceBySlug,
   themeName,
 } from '@hackathonfinder/shared';
 import LatestDiscussions from '@/components/community/LatestDiscussions';
 import EventArt from '@/components/hackathon/EventArt';
+import SourceLogo from '@/components/SourceLogo';
 import LocalTime from '@/components/LocalTime';
 import DistanceTag from '@/components/hackathon/DistanceTag';
 import MobileRegisterBar from '@/components/hackathon/MobileRegisterBar';
@@ -95,7 +97,7 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
     title,
     description,
     path: `/hackathons/${canonicalSlug}`,
-    keywords: [h.title, `${h.title} registration`, `hackathon ${where}`, ...h.themes.map((t) => `${themeName(t)} hackathon`)],
+    keywords: [h.title, `${h.title} registration`, `${eventTypeLabel(h.type).toLowerCase()} ${where}`, ...h.themes.map((t) => `${themeName(t)} ${isTechEvent(h.type) ? 'events' : 'hackathon'}`)],
     image: h.imageUrl,
     // Finished events stay reachable but drop out of search results.
     noindex: h.status === 'completed',
@@ -144,7 +146,7 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
   const jsonLd = [
     eventJsonLd(h),
     breadcrumbJsonLd([
-      { name: 'Hackathons', path: '/hackathons' },
+      isTechEvent(h.type) ? { name: 'Events', path: '/events' } : { name: 'Hackathons', path: '/hackathons' },
       ...(h.city && h.mode !== 'online' ? [{ name: cityName(h.city, h.cityName), path: `/cities/${h.city}` }] : []),
       { name: h.title, path: `/hackathons/${h.slug}` },
     ]),
@@ -156,8 +158,8 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
       <section className="bg-surface">
         <div className="container-page pb-14 pt-6">
           <nav aria-label="Breadcrumb" className="mb-5 flex min-w-0 items-center gap-1 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-            <Link href="/hackathons" className="shrink-0 hover:text-ink">
-              All departures
+            <Link href={isTechEvent(h.type) ? '/events' : '/hackathons'} className="shrink-0 hover:text-ink">
+              {isTechEvent(h.type) ? 'All events' : 'All departures'}
             </Link>
             <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate text-ink/80" aria-current="page">{h.title}</span>
@@ -399,7 +401,8 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
                   {!h.verified && <p className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-xs leading-5 text-[#78350f] dark:bg-amber-400/10 dark:text-amber-100">This listing has not been independently verified. Check the organizer page before paying or sharing personal details; report it here if it looks suspicious.</p>}
                   <div className="flex flex-wrap gap-1.5">
                     {h.sources.map((s) => (
-                      <span key={s} className="rounded-[4px] border border-ink/20 px-2 py-0.5 font-display text-[13px] font-semibold uppercase tracking-[0.05em] text-ink/80">
+                      <span key={s} className="flex items-center gap-1.5 rounded-[4px] border border-ink/20 px-2 py-0.5 font-display text-[13px] font-semibold uppercase tracking-[0.05em] text-ink/80">
+                        <SourceLogo slug={s} size={14} />
                         {sourceBySlug(s)?.name ?? s}
                       </span>
                     ))}
@@ -409,6 +412,7 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
                 </div>
               </div>
 
+              {!isTechEvent(h.type) && (
               <Link
                 href={`/teams?hackathon=${h.slug}`}
                 className="station-board mt-4 flex items-center justify-between px-5 py-4 font-display text-[17px] font-bold uppercase tracking-[0.04em] transition-transform hover:-translate-y-0.5"
@@ -419,6 +423,7 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
                 </span>
                 <ChevronRight className="h-5 w-5" aria-hidden="true" />
               </Link>
+              )}
             </aside>
           </div>
         </div>

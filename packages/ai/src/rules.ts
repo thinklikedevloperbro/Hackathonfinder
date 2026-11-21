@@ -126,6 +126,41 @@ export function inferBeginnerFriendly(text: string): boolean {
   return /\b(beginners?|first[- ]timers?|first hackathon|newbies?|no experience|all levels|freshers?)\b/i.test(text);
 }
 
+/** Words that make a title hackathon-style, whatever else it says ("DevFest Hackathon" is a hackathon). */
+const HACKATHON_STYLE_TITLE =
+  /\b(hack\w*|ideathons?|buildathons?|makeathons?|designathons?|datathons?|codathons?|codeathons?|game ?jams?|ctf|capture the flag|challenges?|competitions?|contests?|bounty|bounties)\b/i;
+
+/** Developer event series that are tech events by name alone. */
+const TECH_SERIES =
+  /\b(dev ?fests?|gdg|google developer (groups?|student clubs?)|gdsc|i\/?o extended|build with ai|tech ?sprint|study ?jams?|women techmakers|wtm|kubecon|devops ?days?|devcon|pycon|pydata|jsconf|reactconf|droidcon|flutter ?(forward|festival)|devrel|code ?(camp|retreat|along)|tech ?(talks?|meetups?|conferences?|summit|fest|mixer|night|week))\b/i;
+/** Event formats; a tech event only together with a tech topic ("AI Meetup", "Cloud Summit"). */
+const EVENT_FORMAT =
+  /\b(meetups?|conferences?|conf|summits?|workshops?|bootcamps?|masterclass(es)?|webinars?|community days?|user groups?|days?|nights?|week|fest|sessions?|talks?|jams?|labs?|socials?|mixers?|forum|expo|symposium)\b/i;
+const TECH_TOPIC =
+  /\b(ai|genai|gen ai|llms?|ml|machine learning|deep learning|data (science|engineering)|data|analytics|cloud|devops|sre|kubernetes|k8s|docker|python|javascript|typescript|js|react|next\.?js|node\.?js|flutter|android|ios|swift|kotlin|web3|blockchain|ethereum|solana|rust|golang|java|open[- ]source|cyber ?security|infosec|developers?|devs?|coding|code|programming|software|engineering|tech|api|apis|firebase|gemini|openai|agents?|agentic|iot|embedded|arduino|quantum|aws|azure|gcp|google cloud|github|ui ?\/? ?ux|product engineering)\b/i;
+
+/** Talks about something (a hackathon included) are events, never the hackathon itself. */
+const TALK_FORMAT = /\b(webinars?|info ?sessions?|orientation|ama|ask me anything|fireside( chat)?|panel discussion|town ?hall|live ?stream)\b/i;
+/** Business and networking events: not coding events, even when they mention AI. */
+const NOT_CODING_AUDIENCE =
+  /\b(founders?|co-?founders?|investors?|vcs?|venture|fundrais\w*|angel|marketing|marketers?|sales|growth hacking|b2b|d2c|fire goals|personal finance|wealth|trading|traders?|stocks?|real estate|recruit\w*|hiring|careers? fair|leaders connect|leadership|ceos?|cxos?|networking|mixer|happy hour|drinks)\b/i;
+/** Words that make it a coding event for developers, whatever else the title says. */
+const FOR_DEVELOPERS = /\b(developers?|devs?|coding|code|programming|engineers?|hands-?on|build(ing)? with|devfest|gdg)\b/i;
+
+/**
+ * True when a title names a coding or tech event that isn't a hackathon: a DevFest or other
+ * GDG event, a developer meetup, a tech conference, a coding workshop, or a talk (a webinar
+ * about a hackathon is a talk). Otherwise hackathon words win, a bare "Meetup" or "Workshop"
+ * needs a tech topic ("Yoga Workshop" doesn't count), and founder, investor, marketing and
+ * networking events don't count unless they are clearly for developers.
+ */
+export function isTechEventTitle(title: string): boolean {
+  if (NOT_CODING_AUDIENCE.test(title) && !FOR_DEVELOPERS.test(title)) return false;
+  if (TALK_FORMAT.test(title) && (TECH_TOPIC.test(title) || HACKATHON_STYLE_TITLE.test(title) || /\b(sih|smart india)\b/i.test(title))) return true;
+  if (HACKATHON_STYLE_TITLE.test(title)) return false;
+  return TECH_SERIES.test(title) || (EVENT_FORMAT.test(title) && TECH_TOPIC.test(title));
+}
+
 export function inferEventType(text: string): EventType {
   const t = text.toLowerCase();
   if (/\bideathon\b|pitch (competition|contest)|idea (submission|competition)/.test(t)) return 'ideathon';

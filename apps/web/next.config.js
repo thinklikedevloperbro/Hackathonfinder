@@ -35,6 +35,8 @@ const nextConfig = {
       // "Hackathons near me" is already served by /near-me; keep the keyword URL from
       // becoming a second, near-duplicate page.
       { source: '/hackathons-near-me', destination: '/near-me', permanent: true },
+      // The events page started out at /tech-events.
+      { source: '/tech-events', destination: '/events', permanent: true },
     ];
   },
   async headers() {

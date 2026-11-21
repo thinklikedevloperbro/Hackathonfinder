@@ -11,7 +11,7 @@ const THEME_SLUGS = THEMES.map((t) => t.slug) as [string, ...string[]];
 export const ExtractedEventSchema = z.object({
   isEvent: z.boolean().describe('True only if this describes one specific hackathon-style event students can register for.'),
   title: z.string().describe('Event name, without the year if the year is only decoration.'),
-  type: z.enum(['hackathon', 'ideathon', 'coding-contest', 'case-competition', 'build-challenge', 'open-source']),
+  type: z.enum(['hackathon', 'ideathon', 'coding-contest', 'case-competition', 'build-challenge', 'open-source', 'tech-event']),
   tagline: z.string().describe('One short line in our own words, under 70 characters.'),
   organizer: z.string().describe('Who runs it: college, club, company or community. Empty if unknown.'),
   organizerType: z.enum(['college', 'company', 'community', 'government']),
@@ -45,7 +45,7 @@ export const SearchFiltersSchema = z.object({
   q: z.string().describe('Leftover keywords that are not covered by any filter. Empty string if none.'),
   city: z.string().describe('City slug, "online", or "" for anywhere.'),
   modes: z.array(z.enum(['online', 'offline', 'hybrid'])),
-  types: z.array(z.enum(['hackathon', 'ideathon', 'coding-contest', 'case-competition', 'build-challenge', 'open-source'])),
+  types: z.array(z.enum(['hackathon', 'ideathon', 'coding-contest', 'case-competition', 'build-challenge', 'open-source', 'tech-event'])),
   themes: z.array(z.enum(THEME_SLUGS)),
   status: z.enum(['open', 'closing-soon', 'in-progress', 'all']),
   fee: z.enum(['any', 'free', 'paid']),

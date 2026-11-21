@@ -4,7 +4,9 @@ export type EventType =
   | 'coding-contest'
   | 'case-competition'
   | 'build-challenge'
-  | 'open-source';
+  | 'open-source'
+  /** Not a hackathon: a DevFest, developer meetup, tech conference or coding workshop. Listed under its own filter. */
+  | 'tech-event';
 
 export type Mode = 'online' | 'offline' | 'hybrid';
 

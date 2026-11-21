@@ -7,7 +7,14 @@ export const EVENT_TYPES: { value: EventType; label: string }[] = [
   { value: 'case-competition', label: 'Case competition' },
   { value: 'build-challenge', label: 'Build challenge' },
   { value: 'open-source', label: 'Open source' },
+  { value: 'tech-event', label: 'Tech event' },
 ];
+
+/** Tech events (DevFests, meetups, conferences, workshops) have their own filter and page. */
+export const TECH_EVENT: EventType = 'tech-event';
+/** Everything hackathon-style: what hackathon lists, counts and pages show by default. */
+export const HACKATHON_TYPES: EventType[] = EVENT_TYPES.map((t) => t.value).filter((t) => t !== TECH_EVENT);
+export const isTechEvent = (type: string | undefined): boolean => type === TECH_EVENT;
 
 export const MODES: { value: Mode; label: string }[] = [
   { value: 'online', label: 'Online' },
@@ -157,6 +164,7 @@ export const SOURCES: Source[] = [
   { slug: 'linkedin', name: 'LinkedIn', kind: 'social', url: 'https://www.linkedin.com' },
   { slug: 'facebook', name: 'Facebook', kind: 'social', url: 'https://www.facebook.com' },
   { slug: 'luma', name: 'Luma', kind: 'events', url: 'https://lu.ma' },
+  { slug: 'gdg', name: 'Google Developer Groups', kind: 'events', url: 'https://gdg.community.dev' },
   { slug: 'eventbrite', name: 'Eventbrite', kind: 'events', url: 'https://www.eventbrite.com' },
   { slug: 'knowafest', name: 'KnowAFest', kind: 'events', url: 'https://www.knowafest.com' },
   { slug: 'meetup', name: 'Meetup', kind: 'events', url: 'https://www.meetup.com' },

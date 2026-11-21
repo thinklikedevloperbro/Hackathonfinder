@@ -5,6 +5,7 @@ import {
   inferEligibility,
   inferEventType,
   inferMode,
+  isTechEventTitle,
   matchThemes,
   parseMoney,
   parseTeamSize,
@@ -113,7 +114,14 @@ export function normalize(c: RawCandidate, connector: Pick<Connector, 'slug' | '
   const flags: string[] = [];
   let confidence = connector.trust;
 
-  const title = cleanLine(d.title ?? c.title, 140);
+  // Platforms sometimes append a counter to the name ("… | 4.9K+ Registrations"); it isn't part of it.
+  const title = cleanLine(d.title ?? c.title, 140)
+    // No emoji in names ("💜AI-SEC Summit"), and no call to action tacked on ("… — Register by 25 Dec").
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\s*[|·•\-–—]\s*(register|apply|registrations? (are )?(open|close)s?)\b.*$/i, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .replace(/\s*[|·•-]\s*[\d.,]+\s*[KkLl]?\+?\s*(registrations?|registered|participants?|going|rsvps?)\s*$/i, '');
   const tags = (d.tags ?? []).map((t) => cleanLine(t, 60)).filter(Boolean);
   const head = [title, ...tags].join(' ');
 
@@ -209,7 +217,8 @@ export function normalize(c: RawCandidate, connector: Pick<Connector, 'slug' | '
   return {
     title,
     tagline: '',
-    type: d.type ?? inferEventType(head),
+    // A DevFest, meetup or conference (by its title) is a tech event; everything else hackathon-style.
+    type: d.type ?? (isTechEventTitle(title) ? 'tech-event' : inferEventType(head)),
     organizer,
     organizerType: d.organizerType ?? guessOrganizerType(organizer, title),
     mode,

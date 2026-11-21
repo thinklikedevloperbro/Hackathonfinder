@@ -119,7 +119,7 @@ const hackathonSchema = new Schema<IHackathon>(
     tagline: { type: String, trim: true, maxlength: 200, default: '' },
     type: {
       type: String,
-      enum: ['hackathon', 'ideathon', 'coding-contest', 'case-competition', 'build-challenge', 'open-source'],
+      enum: ['hackathon', 'ideathon', 'coding-contest', 'case-competition', 'build-challenge', 'open-source', 'tech-event'],
       default: 'hackathon',
     },
     organizer: { type: String, trim: true, maxlength: 140, default: '' },

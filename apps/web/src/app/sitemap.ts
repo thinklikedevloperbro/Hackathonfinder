@@ -28,6 +28,7 @@ const STATIC: { path: string; priority: number; changeFrequency: Entry['changeFr
   { path: '/hackathons-with-prizes', priority: 0.85, changeFrequency: 'daily' },
   { path: '/beginner-friendly-hackathons', priority: 0.8, changeFrequency: 'daily' },
   { path: '/near-me', priority: 0.9, changeFrequency: 'daily' },
+  { path: '/events', priority: 0.85, changeFrequency: 'daily' },
   { path: '/cities', priority: 0.85, changeFrequency: 'daily' },
   { path: '/calendar', priority: 0.8, changeFrequency: 'daily' },
   { path: '/teams', priority: 0.75, changeFrequency: 'daily' },
@@ -55,7 +56,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (!isDbConfigured()) return entries;
   try {
-    const { items } = await getHackathons(now);
+    // Tech events have pages too.
+    const { items } = await getHackathons(now, 'all');
     // Some events are listed twice from two scrape runs. Keep the shortest slug for each
     // registration URL, matching the canonical the detail pages use, and skip finished events
     // (they are noindexed on the page itself).

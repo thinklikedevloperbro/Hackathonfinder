@@ -95,6 +95,11 @@ export interface ConnectorContext {
   progress?: (message: string) => void;
   /** A partial failure (one bad item, one page that failed). The run goes on and ends "partial". */
   warn: (message: string) => void;
+  /**
+   * This run's list is not the source's whole list (a page failed), so events it leaves
+   * out must not be counted as gone. Only matters for `complete` connectors.
+   */
+  incomplete?: () => void;
 }
 
 export interface Connector {
@@ -121,6 +126,13 @@ export interface Connector {
   complete?: boolean;
   /** False when image URLs expire or may not be hotlinked (Instagram CDN); they're then only read, or mirrored. */
   storeImages?: boolean;
+  /** True to skip reading the event's page for a banner when the source gives none. */
+  noPageImages?: boolean;
+  /**
+   * Finds events through a search API that charges per query (Serper, SerpAPI, Brave). Scheduled
+   * runs include it only at the SEARCH_SCHEDULE slots; manual runs always do.
+   */
+  usesSearch?: boolean;
   /** Env vars that add to the connector when set (an official API) but aren't needed. */
   optionalEnv?: string[];
   /** Off until an admin turns it on (new Source docs start disabled). */

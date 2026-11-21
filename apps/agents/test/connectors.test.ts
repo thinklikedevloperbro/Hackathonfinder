@@ -172,26 +172,55 @@ describe('unstop', () => {
     expect(unstopShouldKeep({}, NOW)).toBe(true);
   });
 
-  it('pages through every upcoming listing and skips the ended ones', async () => {
-    const row = (id: string, end: string, reg: string) => ({
-      id,
-      title: `Hack ${id}`,
-      seo_url: `https://unstop.com/hackathons/hack-${id}`,
-      end_date: end,
-      regnRequirements: { end_regn_dt: reg },
-      region: 'online',
-    });
-    const pages: Record<string, unknown> = {
-      '1': { data: { data: [row('1', '2027-01-01T00:00:00+05:30', '2026-12-01T00:00:00+05:30'), row('2', '2026-01-01T00:00:00+05:30', '2025-12-01T00:00:00+05:30')], last_page: 2 } },
-      '2': { data: { data: [row('3', '2027-02-01T00:00:00+05:30', '2026-12-15T00:00:00+05:30')], last_page: 2 } },
+  const row = (id: string, end: string, reg: string) => ({
+    id,
+    title: `Hack ${id}`,
+    seo_url: `https://unstop.com/hackathons/hack-${id}`,
+    end_date: end,
+    regnRequirements: { end_regn_dt: reg },
+    region: 'online',
+  });
+  const current = (id: string) => row(id, '2027-01-01T00:00:00+05:30', '2026-12-01T00:00:00+05:30');
+  const ended = (id: string) => row(id, '2026-01-01T00:00:00+05:30', '2025-12-01T00:00:00+05:30');
+  const page = (rows: unknown[], last = 9) => ({ data: { data: rows, last_page: last } });
+
+  it('reads every open listing, then the newest upcoming pages until they turn into past editions', async () => {
+    const open: Record<string, unknown> = { '1': page([current('1')], 1) };
+    const upcoming: Record<string, unknown> = {
+      '1': page([current('1'), current('3'), ended('2')]),
+      '2': page([ended('4')]),
+      '3': page([ended('5')]),
+      '4': page([current('6')]),
     };
     const http = fakeHttp({
-      'https://unstop.com/api/public/opportunity/search-result': (url) => json(pages[new URL(url).searchParams.get('page') ?? '1']),
+      'https://unstop.com/api/public/opportunity/search-result': (url) => {
+        const u = new URL(url);
+        const pages = u.searchParams.get('oppstatus') === 'open' ? open : upcoming;
+        return json(pages[u.searchParams.get('page') ?? '1'] ?? page([]));
+      },
     });
-    const list = await unstop.fetch(ctx(http));
+    const ctxt = ctx(http);
+    let incomplete = false;
+    const list = await unstop.fetch({ ...ctxt, incomplete: () => (incomplete = true) });
     expect(list.map((c) => c.externalId)).toEqual(['1', '3']);
-    expect(http.calls.filter((c) => c.includes('&page=2')).length).toBe(1);
-    expect(http.calls.every((c) => !c.includes('search-result') || c.includes('per_page=2000'))).toBe(true);
+    // Two pages in a row with nothing current end the scan: page 4 is never asked for.
+    expect(http.calls.some((c) => c.includes('oppstatus=upcoming') && c.includes('&page=4'))).toBe(false);
+    expect(http.calls.every((c) => !c.includes('search-result') || c.includes('per_page=100'))).toBe(true);
+    expect(incomplete).toBe(false);
+  });
+
+  it('keeps the pages it could read when one fails, and marks the list incomplete', async () => {
+    const http = fakeHttp({
+      'https://unstop.com/api/public/opportunity/search-result': (url) => {
+        const u = new URL(url);
+        if (u.searchParams.get('oppstatus') === 'open') return json(page([current('1')], 1));
+        return u.searchParams.get('page') === '1' ? json({ error: 'slow' }, 504) : json(page([]));
+      },
+    });
+    let incomplete = false;
+    const list = await unstop.fetch({ ...ctx(http), incomplete: () => (incomplete = true) });
+    expect(list.map((c) => c.externalId)).toEqual(['1']);
+    expect(incomplete).toBe(true);
   });
 });
 

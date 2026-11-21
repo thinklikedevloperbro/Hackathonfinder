@@ -7,7 +7,7 @@ import { Bookmark, CalendarCheck, ChevronDown, Menu, Plus, X } from 'lucide-reac
 import { Logo } from '@/components/Logo';
 import ThemeToggle from '@/components/ThemeToggle';
 import { MobileAccountLinks, NavAccount } from '@/components/auth/AccountMenu';
-import { NAV_COMMUNITY, NAV_HACKATHONS, type NavGroup } from '@/data/navigation';
+import { NAV_COMMUNITY, NAV_EVENTS, NAV_HACKATHONS, type NavGroup } from '@/data/navigation';
 import { useSaved } from '@/lib/useSaved';
 import { localZone, stationClock } from '@/lib/clock';
 import { cn } from '@/lib/cn';
@@ -148,6 +148,11 @@ export default function Navbar() {
               </Link>
             </li>
             <li>
+              <Link href={NAV_EVENTS.href} className={navLink(isActive(pathname, NAV_EVENTS.href))}>
+                {NAV_EVENTS.label}
+              </Link>
+            </li>
+            <li>
               <Link href="/teams" className={navLink(isActive(pathname, '/teams'))}>
                 Team Finder
               </Link>
@@ -209,6 +214,7 @@ export default function Navbar() {
         >
           <div className="container-page grid gap-6 py-5 sm:grid-cols-2">
             <MobileLinks title="Explore" items={NAV_HACKATHONS.items} pathname={pathname} />
+            <MobileLinks title="Coding & tech events" items={[NAV_EVENTS]} pathname={pathname} />
             <MobileLinks title="Community" items={NAV_COMMUNITY.items} pathname={pathname} />
           </div>
           <div className="container-page grid grid-cols-2 gap-2 pb-5">

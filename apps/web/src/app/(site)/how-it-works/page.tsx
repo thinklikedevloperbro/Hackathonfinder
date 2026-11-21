@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AGENTS, SOURCES, SOURCE_KIND_LABELS, STATUS_LABELS, type SourceKind, type Status } from '@hackathonfinder/shared';
+import SourceLogo from '@/components/SourceLogo';
 import StatusBadge from '@/components/hackathon/StatusBadge';
 import { PageHero, SectionHeading } from '@/components/ui';
 
@@ -98,7 +99,8 @@ export default function HowItWorksPage() {
                   <h3 className="text-base font-bold">{SOURCE_KIND_LABELS[kind]}</h3>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {list.map((s) => (
-                      <span key={s.slug} className="rounded-lg bg-ink/5 px-2.5 py-1 text-sm font-medium text-ink/80">
+                      <span key={s.slug} className="flex items-center gap-1.5 rounded-lg bg-ink/5 px-2.5 py-1 text-sm font-medium text-ink/80">
+                        <SourceLogo slug={s.slug} size={16} />
                         {s.name}
                       </span>
                     ))}

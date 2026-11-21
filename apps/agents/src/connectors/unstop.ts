@@ -12,15 +12,16 @@ import { arr, eligibilityFrom, firstImage, int, isObj, labels, moneyLine, num, p
 
 const API = 'https://unstop.com/api/public';
 /**
- * Unstop's search API returns every hackathon (open, upcoming and years of past
- * editions) under "upcoming". At 2,000 rows a page that is four pages; asking for
- * all of them is what makes the coverage complete instead of only the ~190 "open"
- * ones. Each page is about 20 MB, so the client's byte and time limits are raised
- * for these calls.
+ * Unstop's search API returns every hackathon under "upcoming" (about 7,000 rows: current
+ * ones first, then years of past editions, newest first), and only those taking
+ * registrations under "open" (~170). Unstop serves roughly 12 rows a second, so asking for
+ * thousands at once timed out and lost the whole source. We read "open" in full, then
+ * "upcoming" in small pages until two pages in a row hold nothing current.
  */
-const PER_PAGE = 2000;
-const MAX_PAGES = 8;
-const LIST_REQUEST = { maxBytes: 40 * 1024 * 1024, timeoutMs: 60_000 } as const;
+const PER_PAGE = 100;
+const MAX_PAGES = 30;
+const STALE_PAGES_TO_STOP = 2;
+const LIST_REQUEST = { maxBytes: 8 * 1024 * 1024, timeoutMs: 45_000, retries: 2 } as const;
 
 /** A day of grace, so an event ending tonight is still read and updated. */
 const END_GRACE_MS = 24 * 3600_000;
@@ -251,18 +252,26 @@ export const unstop: Connector = {
   async fetch(ctx: ConnectorContext): Promise<RawCandidate[]> {
     const out: RawCandidate[] = [];
     const seen = new Set<string>();
-    let lastPage = 1;
     let read = 0;
     let past = 0;
-    for (let page = 1; page <= Math.min(lastPage, MAX_PAGES); page++) {
-      const json = await ctx.http.fetchJson<{ data?: { data?: unknown[]; last_page?: number } }>(
-        `${API}/opportunity/search-result?opportunity=hackathons&per_page=${PER_PAGE}&oppstatus=upcoming&page=${page}`,
-        LIST_REQUEST
-      );
+    let failedPages = 0;
+    let lastError: unknown;
+    /** Reads one page; returns how many current events it added, or null when there are no more rows. */
+    const readPage = async (status: 'open' | 'upcoming', page: number): Promise<{ kept: number; rows: number; lastPage: number } | null> => {
+      let json: { data?: { data?: unknown[]; last_page?: number } } | undefined;
+      try {
+        json = await ctx.http.fetchJson(`${API}/opportunity/search-result?opportunity=hackathons&per_page=${PER_PAGE}&oppstatus=${status}&page=${page}`, LIST_REQUEST);
+      } catch (err) {
+        // One slow or failed page: keep what the others gave, but this list is no longer complete.
+        failedPages++;
+        lastError = err;
+        ctx.warn(`unstop: ${status} page ${page} failed (${(err as Error).message})`);
+        return { kept: 0, rows: 0, lastPage: page + 1 };
+      }
       const rows = arr(json?.data?.data).filter(isObj);
-      lastPage = int(json?.data?.last_page, 1, 1000) ?? 1;
+      if (!rows.length) return null;
       read += rows.length;
-      ctx.progress?.(`Unstop: page ${page} of ${Math.min(lastPage, MAX_PAGES)} (${read} listings)`);
+      let kept = 0;
       for (const row of rows) {
         try {
           if (!unstopShouldKeep(row, ctx.now)) {
@@ -273,16 +282,37 @@ export const unstop: Connector = {
           if (c && !seen.has(c.externalId!)) {
             seen.add(c.externalId!);
             out.push(c);
+            kept++;
           }
         } catch (err) {
           ctx.warn(`unstop: skipped one listing (${(err as Error).message})`);
         }
-        if (out.length >= ctx.limit) return out;
       }
-      if (!rows.length) break;
+      return { kept, rows: rows.length, lastPage: int(json?.data?.last_page, 1, 100_000) ?? page };
+    };
+
+    // Everything taking registrations now.
+    for (let page = 1; page <= MAX_PAGES && out.length < ctx.limit; page++) {
+      const res = await readPage('open', page);
+      ctx.progress?.(`Unstop: open page ${page} (${out.length} current)`);
+      if (!res || page >= res.lastPage) break;
     }
-    ctx.log(`unstop: ${out.length} open or upcoming hackathons (read ${read}, skipped ${past} ended or closed)`);
-    return out;
+    // Plus what opens later: the newest "upcoming" pages, until they turn into past editions.
+    let stale = 0;
+    for (let page = 1; page <= MAX_PAGES && out.length < ctx.limit; page++) {
+      const res = await readPage('upcoming', page);
+      ctx.progress?.(`Unstop: upcoming page ${page} (${out.length} current)`);
+      if (!res || page >= res.lastPage) break;
+      // A failed page (no rows read) says nothing either way.
+      if (res.kept > 0) stale = 0;
+      else if (res.rows > 0) stale++;
+      if (stale >= STALE_PAGES_TO_STOP) break;
+    }
+    // Nothing readable at all: Unstop is down or refusing us, and the source should show as failing.
+    if (!read && lastError) throw lastError;
+    if (failedPages) ctx.incomplete?.();
+    ctx.log(`unstop: ${out.length} open or upcoming hackathons (read ${read}, skipped ${past} ended or closed${failedPages ? `, ${failedPages} page(s) failed` : ''})`);
+    return out.slice(0, ctx.limit);
   },
   async detail(c: RawCandidate, ctx: ConnectorContext): Promise<RawCandidate> {
     if (!c.externalId || !/^\d+$/.test(c.externalId)) return c;

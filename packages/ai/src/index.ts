@@ -11,6 +11,7 @@ export {
   inferEligibility,
   inferBeginnerFriendly,
   inferEventType,
+  isTechEventTitle,
   inferMode,
   parseTeamSize,
   templateSummary,

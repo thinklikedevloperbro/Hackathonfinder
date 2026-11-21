@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AgentRun, GeoCache, Hackathon, RawItem, Source } from '@hackathonfinder/db';
 import { bannerPublicId, deliveryUrl, signParams } from '../src/enrich/images';
 import { acquireRun } from '../src/lock';
-import { runScrape } from '../src/run';
+import { runScrape, searchAllowed } from '../src/run';
 import type { CandidateData, Connector, RawCandidate } from '../src/types';
 import { clearDb, startDb, stopDb } from './db';
 import { fakeHttp, json } from './helpers';
@@ -188,6 +188,30 @@ describe('runScrape', () => {
     expect((await Hackathon.findOne({ title: 'Fine Hack 2026' }).lean())?.imageUrl).toBeUndefined();
   });
 
+  it('never hides an unchanged event its source still lists, hides one it stopped listing, and brings it back', async () => {
+    const all = Array.from({ length: 12 }, (_, i) =>
+      cand(`s${i}`, { title: `Steady Hack ${i} 2026`, mode: 'online', startDate: future(20), endDate: future(21), registrationDeadline: future(18), isPaid: false })
+    );
+    let list = all;
+    const src = { ...platform('devpost', () => list), complete: true };
+    const at = (hours: number) => new Date(NOW.getTime() + hours * 3600_000);
+    await runScrape({ connectors: [src], http: http(), env: {}, now: at(0) });
+    expect(await Hackathon.countDocuments({ state: 'live' })).toBe(12);
+
+    // Four more runs with nothing changed, while the source stops listing one event.
+    list = all.slice(0, 11);
+    for (let h = 1; h <= 4; h++) await runScrape({ connectors: [src], http: http(), env: {}, now: at(h) });
+    expect(await Hackathon.countDocuments({ state: 'live' })).toBe(11);
+    expect(await Hackathon.findOne({ title: 'Steady Hack 11 2026' }).lean()).toMatchObject({ state: 'removed', removedReason: expect.stringMatching(/^Auto-hidden/) });
+    const steady = await Hackathon.findOne({ title: 'Steady Hack 0 2026' }).lean();
+    expect(steady?.sourceRefs[0]).toMatchObject({ misses: 0, lastSeenAt: at(4) });
+
+    // Listed again, unchanged: back live.
+    list = all;
+    await runScrape({ connectors: [src], http: http(), env: {}, now: at(5) });
+    expect(await Hackathon.countDocuments({ state: 'live' })).toBe(12);
+  });
+
   it('publishes social leads and reads the registration link from the poster QR', async () => {
     const QRCode = (await import('qrcode')).default;
     const poster = await QRCode.toBuffer('https://forms.gle/Reg123', { type: 'png', scale: 8 });
@@ -233,5 +257,16 @@ describe('image helpers', () => {
     expect(bannerPublicId('unstop', '1773842', 'https://x/a.png')).toBe(bannerPublicId('unstop', '1773842', 'https://x/a.png'));
     expect(bannerPublicId('unstop', '1773842', 'https://x/a.png')).not.toBe(bannerPublicId('unstop', '1773842', 'https://x/b.png'));
     expect(bannerPublicId('Web', 'https://Site.example/a b?c', 'u')).toMatch(/^web-https-site-example-a-b-c-[0-9a-f]{8}$/);
+  });
+});
+
+describe('search credits', () => {
+  it('runs paid-search sources at the SEARCH_SCHEDULE slots only, and on every manual run', () => {
+    expect(searchAllowed('manual', undefined, {})).toBe(true);
+    expect(searchAllowed('schedule', '2026-11-21T02:00+05:30', {})).toBe(true);
+    expect(searchAllowed('schedule', '2026-11-21T02:00+05:30', { SEARCH_SCHEDULE: '' })).toBe(true);
+    expect(searchAllowed('schedule', '2026-11-21T14:00+05:30', {})).toBe(false);
+    expect(searchAllowed('schedule', '2026-11-21T14:00+05:30', { SEARCH_SCHEDULE: '02:00, 14:00' })).toBe(true);
+    expect(searchAllowed('schedule', '2026-11-21T20:00+05:30', { SEARCH_SCHEDULE: 'all' })).toBe(true);
   });
 });

@@ -1,7 +1,8 @@
 # Discovery agents
 
-The engine that finds hackathons and keeps HackathonFinder's listings current. It reads hackathon
-platforms, event sites and web search, turns complete discoveries into listings (dates in India time,
+The engine that finds hackathons (and, as their own category, tech events: DevFests, GDG and AI
+meetups, developer conferences and coding workshops) and keeps HackathonFinder's listings current.
+It reads hackathon platforms, event sites and web search, turns complete discoveries into listings (dates in India time,
 place on the map, banner copied to Cloudinary, our own short summary), merges the same event found on
 several sites into one listing, and publishes complete candidates automatically. Admins can remove
 scams and correct listings after reports.
@@ -13,11 +14,12 @@ button, the scheduled runs and the cron route all call it.
 
 | Source | How we read it | Key needed | What it gives |
 |---|---|---|---|
-| Unstop (`unstop`) | Public listing API (`/api/public/*`, allowed by robots.txt), plus each competition's page for new listings | — | Open hackathons, venue, deadline, team size, fee, prizes, banner, event dates |
+| Unstop (`unstop`) | Public listing API (`/api/public/*`, allowed by robots.txt): every "open" hackathon, then the newest "upcoming" pages in 100-row pages until two pages in a row hold nothing current (the full list is ~7,000 rows of past editions and timed out when fetched whole); plus each competition's page for new listings | — | Open hackathons, venue, deadline, team size, fee, prizes, banner, event dates |
 | Devfolio (`devfolio`) | The search API devfolio.co uses (open for applications, and opening soon) | — | Dates with offsets, venue, team size, cover image |
 | Devpost (`devpost`) | Listing API (open and upcoming) | — | Mostly online, worldwide; in-person events only when clearly in India; registration counts |
 | Hack2skill (`hack2skill`) | Public event-list API (`/api/v1/innovator/public/event/list`, robots.txt allows it), plus each event page's "Key dates" timeline | — | Company and government hackathons (Google, AMD, NABARD, ISRO): registration window, mode, team size, fee, banner, registrations. Pages that render only in the browser have no readable dates and are skipped |
-| Luma (`luma`) | Public discover API (`api.lu.ma/discover/get-paginated-events`; robots.txt only disallows `/insights/`), searched for "hackathon", "buildathon" and "ideathon" around every catalog city | — | Startup and company hackathons in Indian cities with exact venue, IST times, cover, free/paid and RSVP count; meetups and workshops are filtered out by title |
+| Luma (`luma`) | Public discover API (`api.lu.ma/discover/get-paginated-events`; robots.txt only disallows `/insights/`), searched for "hackathon", "buildathon" and "ideathon", and for tech events ("devfest", "gdg", "developer", "ai", "tech"; `config.techEvents: false` turns these off) around every catalog city | — | Startup and company hackathons in Indian cities with exact venue, IST times, cover, free/paid and RSVP count; in-person DevFests, GDG and AI meetups and developer conferences in India as tech events (online ones are left out: an endless stream of webinars) |
+| Google Developer Groups (`gdg`) | gdg.community.dev's monthly event sitemaps (`sitemap-events-YYYY-MM.xml`, this month and the next two) and each event page's schema.org Event. Its JSON API is under `/api/`, which robots.txt disallows, so we don't use it. Only chapters in India are opened (the chapter's name is in the page address), once each, two seconds apart | — | DevFests, Build with AI, study jams and meetups of GDG and GDG on Campus chapters in India: dates with time zone, venue, banner, the chapter as organizer. Tech events, unless the title is a hackathon |
 | Hack Club (`hackclub`) | Public directory API (`hackathons.hackclub.com/api/events/upcoming`) | — | Student hackathons; online ones and those in India |
 | MLH (`mlh`) | The season page's embedded JSON (mlh.io → mlh.com) | — | Online events and those in India (in-person abroad is rejected) |
 | HackerEarth (`hackerearth`) | Public events feed | — | Online hackathons and challenges, cover images |
@@ -39,6 +41,11 @@ Without any key, DuckDuckGo is the fallback, and it shows crawlers a challenge p
 We stop at the first one (no retries, no CAPTCHA solving, no browser user agent), mark the source
 **blocked** and try again next run, so web and social sources find nothing until a key is set.
 `SEARXNG_URL` can point at a self-hosted instance whose JSON API is enabled.
+
+**Search credits.** A run with search spends about 80 queries (web 48, social ~30). Scheduled runs
+include the search-based sources only at the `SEARCH_SCHEDULE` slots (India time, comma-separated,
+or `all`; default `02:00`, once a day), so Serper's 2,500 free credits last about a month instead of
+a week. **Scrape now** and **Deep scan** always search.
 
 **Trending.** Devpost, Unstop, Hack2skill and Luma publish how many people registered or RSVP'd.
 Connectors put that in `interest`; it is left out of the content hash (it changes every run) and
@@ -159,6 +166,22 @@ Everything on a listing comes from the source; when the source doesn't say, we d
 - **Hybrid events abroad** are in-person first and rejected like any in-person event outside India.
   Only remote-first ones (MLH `hybrid_digital`, lablab.ai's online build with an optional on-site day)
   are listed online, and their summary says where they are based.
+- **Tech events** (`type: 'tech-event'`) are coding and developer events that aren't hackathons:
+  DevFests and other GDG events, developer and AI meetups, tech conferences, study jams and coding
+  workshops. A title says so either by a series name (DevFest, GDG, I/O Extended, PyCon, KubeCon…)
+  or by an event format together with a tech topic ("AI Meetup", "Cloud Summit"; a bare "Founders
+  Mixer" or "Yoga Workshop" is not one). Hackathon words in the title win ("DevFest Hackathon" is a
+  hackathon). They are listed in person in India, or online only when run from India. The website
+  keeps them out of every hackathon list and count, and shows them under their own filter and the
+  /tech-events page.
+- **Titles** that are a slice of post text ("Event Details: - Date: … - Format: …") are rejected, and a
+  counter a platform appends to the name ("… | 4.9K+ Registrations") is dropped.
+- **Disappeared events**: a complete source (Unstop, Devfolio, Devpost, MLH…) that stops listing an
+  upcoming event for three runs in a row gets it hidden. Every sighting counts, changed or not: an
+  unchanged event refreshes its source's "last seen" time and resets its misses (before 2026-11-21 it
+  didn't, and stable listings were hidden while still open). A hidden event its source lists again
+  goes back live. A list a connector reports as partial (`ctx.incomplete()`, e.g. an Unstop page
+  that failed) never counts as a disappearance.
 - **Hackathon-type only**: platform categories are loose (Unstop's "hackathons" include drone races).
   An event is rejected as "not a hackathon-type event" only when its title is clearly another kind
   (robotics or drone races, sports and esports, quizzes, cultural events, fest passes) or its tags are
@@ -192,14 +215,27 @@ Listings an admin has verified keep their copy and themes.
 
 ## Images
 
+Which picture a listing gets, in order:
+
+1. **The source's banner** (a placeholder such as KnowAFest's default picture doesn't count).
+2. **The banner on the event's own page**, when the source gives none: the schema.org Event image,
+   then `og:image` / `twitter:image`, from the listing page and then the registration page
+   (`src/enrich/pageImage.ts`). It is taken only when it is really this event's: at least 400×200
+   px, not a small square (a logo or avatar), not a thin strip, not a file named like a logo or a
+   site's share card, and not a picture another listing already uses (a site's default card). If
+   several events in one run get the same picture from their pages, it is the site's default and
+   is removed from all of them. Social sites and form builders (Instagram, LinkedIn, Google Forms,
+   Typeform…) are never read for this.
+3. **None.** The website then shows a banner with the event's name on a station signboard (never a
+   stock photo of some other event). An organizer's logo is no longer stretched into a banner.
+
 Banners are uploaded to Cloudinary by URL (Cloudinary fetches them; when a site refuses Cloudinary we
 download the image politely and upload the bytes), signed, into `hackathonfinder/banners`, with a
 public id from the source, the event id and a hash of the image URL and `overwrite=false`, so a rerun
 never stores a copy twice. Listings use the Cloudinary URL with `f_auto,q_auto,c_limit,w_1200`; the
 640 px and 1400 px versions (cards, hero) are generated at upload time (eager), so the first visitor
 doesn't wait for them. The original is kept in `sourceImageUrl`. If an upload fails, the source link is kept and the next run
-tries again. Without Cloudinary, banners link to their source. No banner and no logo: the website
-shows an event photo instead.
+tries again. Without Cloudinary, banners link to their source.
 
 ## Adding a source
 

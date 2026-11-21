@@ -5,6 +5,7 @@ import { CITIES } from '@hackathonfinder/shared';
 import { CONNECTORS, missingEnv } from './connectors';
 import { Geocoder, nearestCatalogCity } from './enrich/geocode';
 import { bannerPublicId, cloudinaryConfig, ImageMirror, isStoredCopy } from './enrich/images';
+import { findPageImage } from './enrich/pageImage';
 import { readPosterQr } from './enrich/qr';
 import { BlockedError, errorMessage } from './errors';
 import { Http } from './http';
@@ -44,6 +45,8 @@ export interface RunItem {
 
 export interface ScrapeOptions {
   trigger?: Trigger;
+  /** The schedule slot this run is for ("2026-11-21T02:00+05:30"), when it is a scheduled one. */
+  slot?: string;
   /** Connector slugs; every enabled source when empty. */
   sources?: string[];
   /** The AgentRun to write progress into (from acquireRun). */
@@ -194,6 +197,8 @@ interface Scouted {
   ok: boolean;
   error?: unknown;
   warnings: number;
+  /** The connector said this run's list is partial (a page failed): nothing is counted as gone. */
+  incomplete?: boolean;
 }
 
 interface Job {
@@ -241,6 +246,22 @@ export const PIPELINE_VERSION = 4;
 
 /** Prefix of the removal reason used when a source stops listing an event (so a reappearance revives it). */
 export const AUTO_HIDDEN_REASON = 'Auto-hidden: not listed by its source';
+
+/** Scheduled slots (IST) at which search-based sources run; each run spends ~80 paid queries. */
+export const DEFAULT_SEARCH_SLOTS = '02:00';
+
+/**
+ * Whether this run may use search-based sources. Manual and API runs always may; scheduled ones
+ * only at the SEARCH_SCHEDULE slots ("02:00,14:00", or "all"), so a free or small search plan
+ * lasts a month instead of a week.
+ */
+export function searchAllowed(trigger: Trigger | undefined, slot: string | undefined, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (trigger !== 'schedule') return true;
+  const allowed = (env.SEARCH_SCHEDULE || DEFAULT_SEARCH_SLOTS).trim();
+  if (/^(all|always|\*)$/i.test(allowed)) return true;
+  const time = slot?.match(/T(\d{2}:\d{2})/)?.[1];
+  return !time || allowed.split(/[\s,]+/).includes(time);
+}
 
 /** What the content hash covers: what the source said (not when we asked), and the rules version. */
 function candidateHash(c: RawCandidate): string {
@@ -318,6 +339,19 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
     if (n !== undefined && n > (interestById.get(id) ?? 0)) interestById.set(id, n);
   };
   const touchedRaw: Types.ObjectId[] = [];
+  /**
+   * Listing id → the sources that listed it this run. Unchanged events skip merge(), so their
+   * sourceRefs are refreshed from this in bulk; without it, a stable listing looked "gone"
+   * to the disappearance check and was hidden after three runs while still open.
+   */
+  const seenBy = new Map<string, Set<string>>();
+  const noteSeen = (id: string, source: string) => {
+    const set = seenBy.get(id) ?? new Set<string>();
+    set.add(source);
+    seenBy.set(id, set);
+  };
+  /** Unchanged listings their source lists again: an auto-hidden one among them goes back live. */
+  const listedAgain = new Set<string>();
   let unchanged = 0;
   let budgetHit = 0;
   let status: ScrapeResult['status'] = 'success';
@@ -352,9 +386,14 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
     const requested = (opts.sources ?? []).map(String).filter(Boolean);
     for (const slug of requested) if (!all.some((c) => c.slug === slug)) rec.error(`Unknown source "${slug.slice(0, 40)}"`);
     const chosen = all.filter((c) => (requested.length ? requested.includes(c.slug) : settings.get(c.slug)?.enabled ?? !c.disabledByDefault));
+    const searchNow = searchAllowed(opts.trigger, opts.slot, env);
     const runnable = chosen.filter((c) => {
       const missing = missingEnv(c, env);
       if (missing.length) rec.log(`${c.name}: skipped, needs ${missing.join(', ')}`);
+      if (!missing.length && c.usesSearch && !searchNow && !requested.includes(c.slug)) {
+        rec.log(`${c.name}: skipped this slot to save search credits (runs at ${(env.SEARCH_SCHEDULE || DEFAULT_SEARCH_SLOTS).trim()} IST; Scrape now always includes it)`);
+        return false;
+      }
       return !missing.length;
     });
     if (!runnable.length) {
@@ -500,12 +539,25 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
       // Existing listings keep their image unless it is our own copy that never reached Cloudinary,
       // or a site's placeholder picture.
       if (entry?.imageUrl && !needsMirror(entry) && !placeholderImage(entry)) return;
-      const source = d.imageUrl ?? d.logoUrl;
-      if (!source || isPlaceholderImage(source)) {
+      // The source's banner; else the one on the event's own page; else none (the website then
+      // shows a banner with the event's name). An organizer's logo is never stretched into a banner.
+      let source = d.imageUrl && !isPlaceholderImage(d.imageUrl) ? d.imageUrl : undefined;
+      if (!source && !connector.noPageImages) {
+        const found = await findPageImage(http, [j.c.url, d.registrationUrl], {
+          usedElsewhere: (img) => index.usesImage(img, entry?.id),
+          log: (l) => rec.log(l),
+        });
+        if (found) {
+          source = found.url;
+          discovered.set(d, found.url);
+          d.notes.push(`banner taken from the event page (${hostOf(found.page)})`);
+        }
+      }
+      if (!source) {
         d.imageUrl = undefined;
+        d.notes.push('no banner found; shown with a name banner');
         return;
       }
-      const usingLogo = !d.imageUrl;
       if (!mirror) {
         d.imageUrl = connector.storeImages === false ? undefined : source;
         d.sourceImageUrl = source;
@@ -519,7 +571,16 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
       }
       d.imageUrl = res.url;
       d.sourceImageUrl = source;
-      if (usingLogo) d.notes.push('no banner on the source; using the organizer’s logo');
+    };
+    /** Banners found on event pages this run (draft → image URL), to catch a site default shared by several events. */
+    const discovered = new WeakMap<Draft, string>();
+    const discoveredFor = new Map<string, Set<string>>();
+    const noteDiscovered = (d: Draft, id: string) => {
+      const url = discovered.get(d);
+      if (!url) return;
+      const ids = discoveredFor.get(url) ?? new Set<string>();
+      ids.add(id);
+      discoveredFor.set(url, ids);
     };
 
     const create = async (j: Job, d: Draft): Promise<{ doc: Pick<IHackathon, '_id' | 'slug'>; live: boolean }> => {
@@ -657,6 +718,12 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
       let match = await mutex.run(async () => index.find(matchQuery(d, j.c)));
       const entry = match?.entry;
       if (!match && !raw) rec.counts.new++;
+      // The source still lists this event, whatever happens to it below: it hasn't disappeared.
+      // Only a sure match counts (the source's own id or address, or the listing this item made
+      // before), never a similar title, which could keep a vanished event alive.
+      if (match && (match.reason === 'source-id' || match.reason === 'source-url' || (raw?.hackathonId && String(raw.hackathonId) === match.entry.id))) {
+        noteSeen(match.entry.id, d.listingSource);
+      }
       // Processed under older rules: read it again in full and rewrite what we derived from it.
       const refresh = Boolean(raw && (raw.pipelineVersion ?? 1) < PIPELINE_VERSION);
 
@@ -670,6 +737,7 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
         if (entry && raw.hackathonId && String(raw.hackathonId) === entry.id && !needsMirror(entry) && !placeholderImage(entry) && (entry.imageUrl || !connector.detail)) {
           unchanged++;
           touchedListings.add(entry.id);
+          listedAgain.add(entry.id);
           noteInterest(entry.id, j.c);
           touchedRaw.push(raw._id);
           return;
@@ -680,12 +748,14 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
       const offTopic = notHackathonReason(d.title, j.c.data.tags ?? []);
 
       // The event's own page, only for new listings, ones still without a banner, and after a rules change.
+      let detailFailed = false;
       if (connector.detail && !offTopic && (!match || !entry?.imageUrl || !raw || refresh || placeholderImage(entry))) {
         try {
           j = { ...j, c: await connector.detail(j.c, j.s.ctx) };
           d = normalize(j.c, connector, { now });
           placeRules(d);
         } catch (err) {
+          detailFailed = true;
           rec.log(`${connector.name}: detail page for "${d.title}" failed (${errorMessage(err)}); using the list data`);
         }
       }
@@ -701,6 +771,13 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
       const check: Validation = offTopic ? { ok: false, reason: offTopic } : validate(d, now, { isNew: !match });
       const reason = check.ok ? undefined : (check as { reason: string }).reason;
       const ended = reason === 'event has already ended';
+      // The page that has the dates didn't load: try again next run instead of turning the event away for good.
+      if (reason && detailFailed && !check.ok && (check as { missing?: string[] }).missing?.length) {
+        rec.counts.errors++;
+        rec.item({ action: 'error', source: d.listingSource, title: d.title || j.c.title || j.c.url, url: j.c.url, reason: `event page did not load; ${reason}` });
+        await saveRaw(j, hash, 'error', { error: reason });
+        return;
+      }
       if (reason && !(match && ended)) {
         rec.counts.rejected++;
         rec.item({ action: 'rejected', source: d.listingSource, title: d.title || j.c.title || j.c.url, url: j.c.url, mode: d.mode, city: placeLabel(d), reason });
@@ -727,6 +804,7 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
         const merged = match ? await merge(j, d, match, refresh) : null;
         if (merged) {
           noteInterest(merged.id, j.c);
+          noteDiscovered(d, merged.id);
           if (merged.action === 'unchanged') {
             unchanged++;
           } else {
@@ -738,6 +816,7 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
         }
         if (!check.ok) return; // an ended event we no longer have: nothing to add
         const { doc, live } = await create(j, d);
+        noteDiscovered(d, String(doc._id));
         rec.counts[live ? 'created' : 'review']++;
         rec.item({
           action: live ? 'created' : 'review',
@@ -773,6 +852,9 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
             warn: (line) => {
               s.warnings++;
               rec.error(line);
+            },
+            incomplete: () => {
+              s.incomplete = true;
             },
           };
           scouted.push(s);
@@ -830,6 +912,36 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
       await Hackathon.bulkWrite([...interestById].map(([id, n]) => ({ updateOne: { filter: { _id: new Types.ObjectId(id) }, update: { $max: { interest: n } } } })));
     }
     if (writes && touchedRaw.length) await RawItem.updateMany({ _id: { $in: touchedRaw } }, { $set: { lastSeenAt: now } });
+    if (writes && seenBy.size) {
+      // Every source that listed an event we have: seen now, no misses (merge() does the same for changed ones).
+      const ops = [...seenBy].flatMap(([id, sources]) =>
+        [...sources].map((source) => ({
+          updateOne: {
+            filter: { _id: new Types.ObjectId(id) },
+            update: { $set: { 'sourceRefs.$[r].lastSeenAt': now, 'sourceRefs.$[r].misses': 0 } },
+            arrayFilters: [{ 'r.source': source }],
+          },
+        }))
+      );
+      for (let i = 0; i < ops.length; i += 500) await Hackathon.bulkWrite(ops.slice(i, i + 500), { ordered: false });
+    }
+    if (writes && listedAgain.size) {
+      const back = await Hackathon.updateMany(
+        { _id: { $in: [...listedAgain].map((id) => new Types.ObjectId(id)) }, state: 'removed', removedReason: { $regex: `^${AUTO_HIDDEN_REASON}` } },
+        { $set: { state: 'live' }, $unset: { removedReason: 1, removedAt: 1 } }
+      );
+      if (back.modifiedCount) rec.log(`Put ${back.modifiedCount} listing(s) back live: their source lists them again.`);
+    }
+    if (writes) {
+      // One picture found on the pages of several different events is the site's default share card, not a banner.
+      for (const [url, ids] of discoveredFor) {
+        if (ids.size < 2) continue;
+        const docs = await Hackathon.find({ _id: { $in: [...ids].map((id) => new Types.ObjectId(id)) }, sourceImageUrl: url }).select('imageUrl').lean();
+        await Hackathon.updateMany({ _id: { $in: docs.map((x) => x._id) } }, { $unset: { imageUrl: 1, sourceImageUrl: 1 } });
+        for (const x of docs) if (mirror && x.imageUrl && isStoredCopy(x.imageUrl, mirror.cloudName)) await mirror.destroy(x.imageUrl);
+        if (docs.length) rec.log(`image: ${hostOf(url)} gives ${ids.size} events the same picture; treated as its default card and removed`);
+      }
+    }
     if (budgetHit) rec.log(`Time budget reached: ${budgetHit} candidates left for the next run.`);
 
     // 3. Disappeared listings: a complete source that succeeds and still returns a
@@ -837,7 +949,7 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
     //    misses; hide the event (never delete it) after three complete runs. Partial
     //    lists (a limit, a budget cut, a sudden drop) never count as "gone".
     if (writes && !budgetHit && !opts.limit) {
-      const complete = scouted.filter((s) => s.ok && s.connector.complete && s.list.length >= 10);
+      const complete = scouted.filter((s) => s.ok && s.connector.complete && !s.incomplete && s.list.length >= 10);
       if (complete.length) {
         const previous = new Map(
           (await Source.find({ slug: { $in: complete.map((s) => s.connector.slug) } })

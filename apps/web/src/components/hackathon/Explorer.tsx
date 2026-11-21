@@ -12,6 +12,7 @@ import {
   distanceFrom,
   eligibilityLabel,
   eventTypeLabel,
+  isTechEvent,
   modeLabel,
   themeName,
 } from '@hackathonfinder/shared';
@@ -139,6 +140,9 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
     return [...options].map(([slug, name]) => ({ slug, name })).sort((a, b) => a.name.localeCompare(b.name));
   }, [items]);
   const count = activeFilterCount(filters, base);
+  // What the results are called: tech events on their own page or filter, hackathons otherwise.
+  const techOnly = filters.types.length > 0 && filters.types.every(isTechEvent);
+  const noun = techOnly ? { one: 'tech event', many: 'tech events' } : filters.types.some(isTechEvent) ? { one: 'event', many: 'events' } : { one: 'hackathon', many: 'hackathons' };
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
   const reset = () => setFilters({ ...base, q: '' });
   // Sharing a location means "show me what's close", so sort by distance too.
@@ -203,8 +207,9 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
           },
         ]
       : []),
-    ...filters.modes.map((m) => ({ label: modeLabel(m), clear: () => set({ modes: filters.modes.filter((x) => x !== m) }) })),
-    ...filters.types.map((t) => ({ label: eventTypeLabel(t), clear: () => set({ types: filters.types.filter((x) => x !== t) }) })),
+    // A page's own fixed filters (the Online or Tech events page) aren't the visitor's to clear.
+    ...filters.modes.filter((m) => !base.modes.includes(m)).map((m) => ({ label: modeLabel(m), clear: () => set({ modes: filters.modes.filter((x) => x !== m) }) })),
+    ...filters.types.filter((t) => !base.types.includes(t)).map((t) => ({ label: eventTypeLabel(t), clear: () => set({ types: filters.types.filter((x) => x !== t) }) })),
     ...filters.themes
       .filter((t) => !base.themes.includes(t))
       .map((t) => ({ label: themeName(t), clear: () => set({ themes: filters.themes.filter((x) => x !== t) }) })),
@@ -310,6 +315,9 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
         </div>
       </FilterGroup>
 
+      {/* Prizes and teams are for hackathons; a meetup or DevFest has neither. */}
+      {!techOnly && (
+        <>
       <FilterGroup title="Prize pool">
         <div className="flex flex-wrap gap-1.5">
           {PRIZE_OPTIONS.map((o) => (
@@ -333,6 +341,8 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
           ))}
         </div>
       </FilterGroup>
+        </>
+      )}
 
       <FilterGroup title="Eligibility">
         <div className="flex flex-wrap gap-1.5">
@@ -358,15 +368,18 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
         </label>
       </FilterGroup>
 
-      <FilterGroup title="Event type">
-        <div className="flex flex-wrap gap-1.5">
-          {EVENT_TYPES.map((t) => (
-            <Pill key={t.value} active={filters.types.includes(t.value)} onClick={() => set({ types: toggle(filters.types, t.value) })}>
-              {t.label}
-            </Pill>
-          ))}
-        </div>
-      </FilterGroup>
+      {/* A page that fixes the type (the Events page) has nothing to choose here. */}
+      {!base.types.length && (
+        <FilterGroup title="Event type">
+          <div className="flex flex-wrap gap-1.5">
+            {EVENT_TYPES.map((t) => (
+              <Pill key={t.value} active={filters.types.includes(t.value)} onClick={() => set({ types: toggle(filters.types, t.value) })}>
+                {t.label}
+              </Pill>
+            ))}
+          </div>
+        </FilterGroup>
+      )}
 
       <FilterGroup title="Entry fee">
         <div className="flex flex-wrap gap-1.5">
@@ -473,7 +486,7 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
         {/* Result count + active chips */}
         <div className="mt-4 flex min-h-[32px] flex-wrap items-center gap-2">
           <p className="mr-1 text-sm text-muted" aria-live="polite">
-            <strong className="font-semibold tabular-nums text-ink">{results.length}</strong> {results.length === 1 ? 'hackathon' : 'hackathons'}
+            <strong className="font-semibold tabular-nums text-ink">{results.length}</strong> {results.length === 1 ? noun.one : noun.many}
             {byDistance && location && <> · nearest to {location.via === 'gps' ? 'you' : location.label} first</>}
           </p>
           {activeChips.map((chip) => (
@@ -527,10 +540,10 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
               <span className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-ink/[0.05] text-muted">
                 <SearchX className="h-6 w-6" aria-hidden="true" />
               </span>
-              <h3 className="text-lg">No hackathons match these filters</h3>
+              <h3 className="text-lg">No {noun.many} match these filters</h3>
               <p className="mt-2 max-w-md text-sm leading-6 text-muted">
                 {filters.q ? <>Nothing matches &ldquo;{filters.q}&rdquo; with the current filters. </> : null}
-                Try removing a filter, or include events that have already closed. New hackathons are added twice a day.
+                Try removing a filter, or include events that have already closed. New {noun.many} are added twice a day.
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-2.5">
                 <button type="button" onClick={reset} className="btn-primary">

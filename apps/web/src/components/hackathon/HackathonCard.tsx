@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, BadgeCheck, CalendarDays, MapPin, Navigation, Users } from 'lucide-react';
-import { eventTypeLabel, modeLabel, placeName, sourceBySlug, themeName } from '@hackathonfinder/shared';
+import { daysUntil, eventTypeLabel, isTechEvent, modeLabel, placeName, sourceBySlug, themeName } from '@hackathonfinder/shared';
+import SourceLogo from '@/components/SourceLogo';
 import type { HackathonView } from '@/lib/hackathons';
 import { deadlineLabel, formatDateRange, formatDay, formatKm, formatTeamSize } from '@/lib/format';
 import { themeStyle } from '@/lib/themeStyles';
@@ -69,7 +70,11 @@ function Tags({ h, max = 2 }: { h: HackathonView; max?: number }) {
 /** Organizer line with the verified tick. */
 function Organizer({ h }: { h: HackathonView }) {
   return (
-    <p className="flex min-w-0 items-center gap-1 text-xs text-muted">
+    <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+      {/* Where we found it: the platform's logo, with its name in the tooltip. */}
+      <span title={`Listed on ${sourceBySlug(h.sources[0])?.name ?? h.sources[0] ?? 'HackathonFinder'}`} className="inline-flex">
+        <SourceLogo slug={h.sources[0]} size={14} />
+      </span>
       <span className="truncate">{h.organizer || `Listed on ${sourceBySlug(h.sources[0])?.name ?? 'HackathonFinder'}`}</span>
       {h.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-accent dark:text-board" aria-label="Verified organizer" />}
     </p>
@@ -149,6 +154,34 @@ function Prize({ h, big = false }: { h: HackathonView; big?: boolean }) {
   );
 }
 
+/** Tech events: the day it happens, and how soon. */
+function EventDate({ h, big = false }: { h: HackathonView; big?: boolean }) {
+  // Calendar days in India time, like the deadline countdown.
+  const days = daysUntil(h.startDate, new Date());
+  const soon = days < 0 ? 'started' : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  return (
+    <div className="min-w-0">
+      <dt className={stubLabel}>Date</dt>
+      <dd className="mt-1">
+        <span className={cn('block truncate font-display font-bold uppercase leading-none text-ink', big ? 'text-[26px]' : 'text-[21px]')}>{formatDay(h.startDate)}</span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-muted">{soon}</span>
+      </dd>
+    </div>
+  );
+}
+
+/** Tech events: free or the ticket price (an RSVP, not a registration with prizes). */
+function Entry({ h, big = false }: { h: HackathonView; big?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className={stubLabel}>Entry</dt>
+      <dd className={cn('mt-1 truncate font-display font-bold uppercase leading-none text-ink', big ? 'text-[26px]' : 'text-[21px]')}>
+        {h.fee > 0 ? `₹${h.fee.toLocaleString('en-IN')}` : 'Free'}
+      </dd>
+    </div>
+  );
+}
+
 function Where({ h, distanceKm }: { h: HackathonView; distanceKm?: number }) {
   return (
     <p className="flex min-w-0 items-center gap-1.5 text-sm text-ink/75">
@@ -194,15 +227,15 @@ export default function HackathonCard({ h, distanceKm, variant = 'standard', eag
                   <span className="font-semibold text-ink/80">{whereText(h)}</span>
                   <DistanceTag h={h} />
                 </span>
-                <span className={cn(h.prizePool > 0 && 'font-semibold text-ink')}>{prizeText(h)}</span>
+                {isTechEvent(h.type) ? <span>{formatDateRange(h.startDate, h.endDate)}</span> : <span className={cn(h.prizePool > 0 && 'font-semibold text-ink')}>{prizeText(h)}</span>}
               </p>
             </div>
             <SaveButton slug={h.slug} title={h.title} className="relative z-[2] shrink-0" />
           </div>
           <div className="ticket-stub flex shrink-0 flex-col justify-center px-3 sm:px-4">
-            <p className={stubLabel}>Closes</p>
-            {(h.status === 'open' || h.status === 'closing-soon') && (
-              <p className="mt-1 font-display text-[19px] font-bold uppercase leading-none text-ink">{formatDay(h.registrationDeadline)}</p>
+            <p className={stubLabel}>{isTechEvent(h.type) ? 'Date' : 'Closes'}</p>
+            {(isTechEvent(h.type) || h.status === 'open' || h.status === 'closing-soon') && (
+              <p className="mt-1 font-display text-[19px] font-bold uppercase leading-none text-ink">{formatDay(isTechEvent(h.type) ? h.startDate : h.registrationDeadline)}</p>
             )}
             <p className={cn('mt-0.5 line-clamp-2 text-[11px] leading-tight', h.status === 'closing-soon' ? 'font-semibold text-accent dark:text-board' : 'text-muted')}>
               {whenText(h)}
@@ -263,8 +296,17 @@ export default function HackathonCard({ h, distanceKm, variant = 'standard', eag
           </div>
           <div className="ticket-stub flex items-center gap-6 px-5 sm:px-6">
             <dl className="grid flex-1 grid-cols-2 gap-6 sm:max-w-md">
-              <Prize h={h} big />
-              <Deadline h={h} big />
+              {isTechEvent(h.type) ? (
+                <>
+                  <EventDate h={h} big />
+                  <Entry h={h} big />
+                </>
+              ) : (
+                <>
+                  <Prize h={h} big />
+                  <Deadline h={h} big />
+                </>
+              )}
             </dl>
             <Barcode seed={h.slug} className="hidden h-10 text-ink/75 sm:flex" />
             <span className="hidden items-center gap-1 font-display text-[15px] font-bold uppercase tracking-[0.06em] text-ink lg:inline-flex">
@@ -302,10 +344,17 @@ export default function HackathonCard({ h, distanceKm, variant = 'standard', eag
           </h3>
           <div className="mt-2.5 space-y-1.5">
             <Where h={h} distanceKm={distanceKm} />
-            <p className="flex items-center gap-1.5 text-sm text-ink/75">
-              <Users className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
-              <span className="truncate">{formatTeamSize(h.teamMin, h.teamMax, h.teamSizeKnown !== false)}</span>
-            </p>
+            {isTechEvent(h.type) ? (
+              <p className="flex items-center gap-1.5 text-sm text-ink/75">
+                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
+                <span className="truncate">{formatDateRange(h.startDate, h.endDate)}</span>
+              </p>
+            ) : (
+              <p className="flex items-center gap-1.5 text-sm text-ink/75">
+                <Users className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
+                <span className="truncate">{formatTeamSize(h.teamMin, h.teamMax, h.teamSizeKnown !== false)}</span>
+              </p>
+            )}
           </div>
           <div className="mt-3">
             <Tags h={h} />
@@ -314,8 +363,17 @@ export default function HackathonCard({ h, distanceKm, variant = 'standard', eag
 
         <div className="ticket-stub flex items-center gap-3 px-4">
           <dl className="grid flex-1 grid-cols-2 gap-3">
-            <Prize h={h} />
-            <Deadline h={h} />
+            {isTechEvent(h.type) ? (
+              <>
+                <EventDate h={h} />
+                <Entry h={h} />
+              </>
+            ) : (
+              <>
+                <Prize h={h} />
+                <Deadline h={h} />
+              </>
+            )}
           </dl>
           <Barcode seed={h.slug} bars={14} className="h-9 shrink-0 text-ink/70" />
         </div>

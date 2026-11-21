@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, ArrowUpRight, MessagesSquare, Navigation, Trophy, Users } from 'lucide-react';
 import { CITIES, THEMES, cityName, placeName, sourceBySlug, type ThemeSlug } from '@hackathonfinder/shared';
+import SourceLogo, { hasSourceLogo, LOGO_SOURCES } from '@/components/SourceLogo';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import HackathonCard from '@/components/hackathon/HackathonCard';
@@ -125,7 +126,12 @@ function SectionHeader({
 }
 
 export default async function HomePage() {
-  const [{ items, nowIso }, community] = await Promise.all([getHackathons(), getCommunityStats()]);
+  const [{ items, nowIso }, community, techSnapshot] = await Promise.all([getHackathons(), getCommunityStats(), getHackathons(undefined, 'tech')]);
+  // The next coding and tech events (DevFests, meetups, workshops): soonest first, still open to RSVP.
+  const upcomingEvents = techSnapshot.items
+    .filter((h) => h.status === 'open' || h.status === 'closing-soon')
+    .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate))
+    .slice(0, 8);
   const now = Date.parse(nowIso);
   const open = openOnly(items);
   // The departures board: the next deadlines, two pages of six.
@@ -181,13 +187,13 @@ export default async function HomePage() {
     .sort((a, b) => b.open - a.open || a.name.localeCompare(b.name))
     .slice(0, 8);
 
-  // Where listings come from, by how many each source found.
+  // Where listings come from: every platform we read (with its logo), busiest first, with how
+  // many open listings each one found. Web search results count under Google.
   const sourceCounts = new Map<string, number>();
-  for (const h of items) for (const s of h.sources) sourceCounts.set(s, (sourceCounts.get(s) ?? 0) + 1);
-  const topSources = [...sourceCounts]
-    .map(([slug, n]) => ({ name: sourceBySlug(slug)?.name ?? slug, n }))
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 6);
+  for (const h of items) for (const s of h.sources) sourceCounts.set(s === 'web' ? 'google' : s, (sourceCounts.get(s === 'web' ? 'google' : s) ?? 0) + 1);
+  const topSources = [...new Set([...LOGO_SOURCES, ...[...sourceCounts.keys()].filter(hasSourceLogo)])]
+    .map((slug) => ({ slug, name: slug === 'google' ? 'Google' : (sourceBySlug(slug)?.name ?? slug), n: sourceCounts.get(slug) ?? 0 }))
+    .sort((a, b) => b.n - a.n || LOGO_SOURCES.indexOf(a.slug) - LOGO_SOURCES.indexOf(b.slug));
 
   return (
     <>
@@ -310,11 +316,27 @@ export default async function HomePage() {
           </section>
         )}
 
-        {/* PF 3: Community */}
+        {/* PF 3: Coding and tech events, the other line from this station */}
+        {upcomingEvents.length > 0 && (
+          <section className="section border-t border-line">
+            <div className="container-page">
+              <SectionHeader
+                pf={3}
+                sign="Events"
+                title="Coding & tech events"
+                description="DevFests, GDG and AI meetups, coding workshops and developer conferences in Indian cities. Not hackathons, but where teams meet."
+                action={{ href: '/events', label: 'All events' }}
+              />
+              <Grid items={upcomingEvents} />
+            </div>
+          </section>
+        )}
+
+        {/* PF 4: Community */}
         <section className="section border-t border-line">
           <div className="container-page">
             <SectionHeader
-              pf={3}
+              pf={4}
               sign="Waiting hall"
               title="Build with the community"
               description="Hackathons are better with people. Find a team, ask other students, and read how they won."
@@ -391,10 +413,10 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* PF 4: Routes (categories) */}
+        {/* PF 5: Routes (categories) */}
         <section className="section border-t border-line bg-card/60">
           <div className="container-page">
-            <SectionHeader pf={4} sign="Routes" title="Browse by category" action={{ href: '/hackathons', label: 'All themes' }} />
+            <SectionHeader pf={5} sign="Routes" title="Browse by category" action={{ href: '/hackathons', label: 'All themes' }} />
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {CATEGORIES.map((c, i) => {
                 const style = themeStyle(c.theme);
@@ -428,11 +450,11 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* PF 5: Stations (cities) */}
+        {/* PF 6: Stations (cities) */}
         <section className="section border-t border-line">
           <div className="container-page">
             <SectionHeader
-              pf={5}
+              pf={6}
               sign="Stations"
               title="Hackathons near you"
               description="Share your location or pick a city to see in-person events closest to you first. Your location stays in this browser."
@@ -469,16 +491,19 @@ export default async function HomePage() {
             <div className="container-page flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <p className="max-w-sm text-sm leading-6 text-muted">
                 <span className="mb-1 block font-mono text-[11px] uppercase tracking-[0.16em] text-ink">Connecting lines</span>
-                Listings are gathered from these sources and more, checked twice a day, and link to the official registration page.{' '}
+                Listings are gathered from these platforms and more, checked twice a day, and link to the official registration page.{' '}
                 <Link href="/how-it-works" className="font-semibold text-ink underline decoration-board decoration-2 underline-offset-2">
                   How it works
                 </Link>
               </p>
               <ul className="flex flex-wrap gap-2">
                 {topSources.map((s) => (
-                  <li key={s.name} className="flex items-center overflow-hidden rounded-[4px] border border-ink/20">
-                    <span className="px-2.5 py-1 font-display text-[17px] font-bold uppercase tracking-[0.04em] text-ink">{s.name}</span>
-                    <span className="self-stretch bg-navy px-2 py-1 font-mono text-xs font-bold tabular-nums leading-[22px] text-board">{s.n}</span>
+                  <li key={s.slug} className="flex items-center overflow-hidden rounded-[4px] border border-ink/20 bg-card">
+                    <span className="flex items-center gap-2 px-2.5 py-1 font-display text-[17px] font-bold uppercase tracking-[0.04em] text-ink">
+                      <SourceLogo slug={s.slug} size={20} />
+                      {s.name}
+                    </span>
+                    {s.n > 0 && <span className="self-stretch bg-navy px-2 py-1 font-mono text-xs font-bold tabular-nums leading-[22px] text-board">{s.n}</span>}
                   </li>
                 ))}
               </ul>
@@ -486,11 +511,11 @@ export default async function HomePage() {
           </section>
         )}
 
-        {/* PF 6: Reading (guides, news and winning stories) */}
+        {/* PF 7: Reading (guides, news and winning stories) */}
         <section className="section border-t border-line">
           <div className="container-page">
             <SectionHeader
-              pf={6}
+              pf={7}
               sign="Reading"
               title="Before your next hackathon"
               description="Guides for the build and the pitch, briefings on what is moving in tech, and stories from students who have done it."
