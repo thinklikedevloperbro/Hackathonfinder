@@ -7,7 +7,7 @@ import { Radar, Search } from 'lucide-react';
 import { apiFetch } from '@/lib/apiClient';
 import ScrapeRun, { isActive, startedByLabel } from './ScrapeRun';
 import type { ScrapeRunSummary, ScrapeSource } from './types';
-import { ActionStatus, Ago, Badge, Button, duration, Empty, ErrorBox, Loading, num, PageHeader, Panel, Table, Td, Th, useAction, When } from './ui';
+import { ActionStatus, Ago, Badge, Button, duration, Empty, ErrorBox, inputClass, labelClass, Loading, num, PageHeader, Panel, Select, Table, Td, Th, useAction, When } from './ui';
 
 interface Overview {
   schedule: { times: string[]; timezone: string; label: string; nextRunAt: string };
@@ -100,7 +100,10 @@ function History({ runs, current, onPick }: { runs: ScrapeRunSummary[]; current:
             <Td className="whitespace-nowrap text-xs">
               <When at={r.startedAt} />
             </Td>
-            <Td className="text-xs">{startedByLabel(r.startedBy, r.trigger)}</Td>
+            <Td className="max-w-[220px] text-xs">
+              {startedByLabel(r.startedBy, r.trigger)}
+              {r.query && <span className="block truncate text-neutral-500" title={r.query}>Search “{r.query}”</span>}
+            </Td>
             <Td>
               <Badge tone={isActive(r.status) ? 'solid' : r.status === 'failed' ? 'muted' : 'outline'}>{r.status}</Badge>
             </Td>
@@ -124,6 +127,106 @@ function History({ runs, current, onPick }: { runs: ScrapeRunSummary[]; current:
         ))}
       </tbody>
     </Table>
+  );
+}
+
+type Place = 'web' | 'linkedin' | 'instagram' | 'facebook';
+const PLACES: { value: Place; label: string }[] = [
+  { value: 'web', label: 'Web' },
+  { value: 'linkedin', label: 'LinkedIn' },
+  { value: 'instagram', label: 'Instagram' },
+  { value: 'facebook', label: 'Facebook' },
+];
+const RESULT_COUNTS = ['20', '40', '60', '80', '100'] as const;
+
+/** Ready-made searches: what students look for most, with this year in them. */
+function quickSearches(now = new Date()): string[] {
+  const year = now.getFullYear();
+  const month = now.toLocaleString('en-US', { month: 'long', timeZone: 'Asia/Kolkata' });
+  return [`trending hackathons India ${year}`, `hackathon registration open ${month} ${year}`, `college hackathon ${month} ${year}`, `AI hackathon India ${year}`, `ideathon ${year} students`];
+}
+
+/**
+ * "Search and add": any query, searched on the open web and as public posts on LinkedIn,
+ * Instagram and Facebook. Every result goes through the same checks as "Scrape now", and
+ * complete events go live straight away; the run view below lists them with a Remove button.
+ */
+function SearchAndAdd({ onStarted }: { onStarted: (runId: string) => void }) {
+  const [query, setQuery] = useState('');
+  const [where, setWhere] = useState<Place[]>(['web', 'linkedin', 'instagram', 'facebook']);
+  const [results, setResults] = useState<(typeof RESULT_COUNTS)[number]>('40');
+  const { busy, error, done, run } = useAction();
+  const quick = quickSearches();
+
+  const toggle = (p: Place) => setWhere((w) => (w.includes(p) ? w.filter((x) => x !== p) : [...w, p]));
+  const submit = async (text = query) => {
+    const q = text.trim();
+    if (q.length < 2 || !where.length) return;
+    setQuery(q);
+    const res = await run(
+      'search',
+      () => apiFetch<{ runId: string; alreadyRunning: boolean; query: string; capped: boolean }>('/api/admin/scrape/search', { body: { query: q, where, results: Number(results) } }),
+      (r) =>
+        r.alreadyRunning
+          ? 'A scrape is already running, so you are watching that one. Search again when it ends.'
+          : `Searching “${r.query}”. New hackathons show up below as they are found.${r.capped ? ' On the hosted site the web part reads at most 40 results to fit the five-minute limit; run pnpm agents:search on a computer for more.' : ''}`
+    );
+    if (res) onStarted(res.runId);
+  };
+
+  return (
+    <Panel title="Search and add">
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <label className="block min-w-0 flex-1">
+            <span className={labelClass}>Search for</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="e.g. trending hackathons India, hackathon Pune this weekend"
+              className={inputClass}
+              maxLength={160}
+              enterKeyHint="search"
+            />
+          </label>
+          <div className="w-full sm:w-36">
+            <span className={labelClass}>Results per place</span>
+            <Select label="Results per place" value={results} onChange={setResults} options={RESULT_COUNTS.map((n) => ({ value: n, label: `${n} results` }))} />
+          </div>
+          <Button type="submit" variant="primary" icon={Search} busy={busy === 'search'} disabled={query.trim().length < 2 || !where.length}>
+            Search and add
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-neutral-600">Search in</span>
+          {PLACES.map((p) => (
+            <Button key={p.value} size="sm" variant={where.includes(p.value) ? 'primary' : 'secondary'} aria-pressed={where.includes(p.value)} onClick={() => toggle(p.value)}>
+              {p.label}
+            </Button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-xs font-medium text-neutral-600">Try</span>
+          {quick.map((q) => (
+            <button key={q} type="button" className="text-xs underline underline-offset-2 disabled:opacity-40" disabled={Boolean(busy) || !where.length} onClick={() => void submit(q)}>
+              {q}
+            </button>
+          ))}
+        </div>
+        <ActionStatus error={error} done={done} />
+        <p className="text-xs text-neutral-500">
+          Searches Google for these words through the search API, opens every result and adds each complete event through the same checks as Scrape now: dates, place on the map, banner and
+          duplicates. LinkedIn, Instagram and Facebook are searched for public posts; we never log in to them. A query that names no kind of event gets “hackathon” added. Each 20 results is one search request per place.
+        </p>
+      </form>
+    </Panel>
   );
 }
 
@@ -180,6 +283,13 @@ export default function Scraper() {
           <span className="mt-1 block text-xs">The schedule and buttons are ready; results show here as soon as the scraper engine is connected.</span>
         </ErrorBox>
       )}
+
+      <SearchAndAdd
+        onStarted={(id) => {
+          setRunId(id);
+          void mutate();
+        }}
+      />
 
       {runId && <ScrapeRun key={runId} id={runId} />}
 

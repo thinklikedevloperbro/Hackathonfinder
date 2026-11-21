@@ -145,7 +145,8 @@ export default function ScrapeRun({ id, showLogs = false }: { id: string; showLo
     refreshInterval: (latest) => (latest && isActive(latest.run.status) ? 2000 : 0),
   });
   const run = data?.run;
-  const deep = Boolean(run && run.sources.length === 1 && run.sources[0] === 'web');
+  const search = run?.query;
+  const deep = Boolean(run && !search && run.sources.length === 1 && run.sources[0] === 'web');
   const items = useMemo(() => run?.items ?? [], [run]);
   const count = (f: Filter) => (f === 'all' ? items.length : f === 'updated' ? items.filter((i) => i.action === 'updated' || i.action === 'merged').length : items.filter((i) => i.action === f).length);
   const shown = filter === 'all' ? items : items.filter((i) => (filter === 'updated' ? i.action === 'updated' || i.action === 'merged' : i.action === filter));
@@ -175,7 +176,18 @@ export default function ScrapeRun({ id, showLogs = false }: { id: string; showLo
       <Panel
         title={
           <span className="flex flex-wrap items-center gap-2">
-            {active ? (deep ? 'Deep scan running' : 'Scraping now') : deep ? 'Deep scan' : 'Scrape run'}{' '}
+            {search ? (
+              <span className="min-w-0 break-words">
+                {active ? 'Searching' : 'Search'} “{search}”
+                <span className="ml-1.5 text-xs font-normal text-neutral-500">on {run.sources.map((s) => sourceBySlug(s)?.name ?? s).join(', ')}</span>
+              </span>
+            ) : active ? (
+              deep ? 'Deep scan running' : 'Scraping now'
+            ) : deep ? (
+              'Deep scan'
+            ) : (
+              'Scrape run'
+            )}{' '}
             <Badge tone={active ? 'solid' : 'outline'}>{run.status}</Badge>
           </span>
         }

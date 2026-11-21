@@ -21,6 +21,8 @@ export interface AcquireOptions {
   /** Admin user id (or handle) who pressed "Scrape now". */
   startedBy?: string;
   slot?: string;
+  /** A "Search and add" run's query, kept on the run for the dashboard. */
+  query?: string;
   now?: Date;
 }
 
@@ -95,12 +97,13 @@ export async function acquireRun(opts: AcquireOptions): Promise<Acquired> {
       status: 'running',
       trigger: opts.trigger,
       sources: (opts.sources ?? []).map(String).slice(0, 50),
+      query: opts.query ? String(opts.query).slice(0, 200) : undefined,
       slot: opts.slot ? String(opts.slot) : undefined,
       startedBy,
       startedAt: now,
       heartbeatAt: now,
       progress: { done: 0, total: 0, current: 'Starting…' },
-      log: [`Started (${opts.trigger}${opts.slot ? `, slot ${opts.slot}` : ''})`],
+      log: [`Started (${opts.trigger}${opts.slot ? `, slot ${opts.slot}` : ''}${opts.query ? `, search "${String(opts.query).slice(0, 200)}"` : ''})`],
     });
     return { kind: 'started', runId: String(run._id) };
   } catch (err) {

@@ -7,5 +7,6 @@ export { acquireRun, failStaleRuns, markRunFailed, lastScrapeStart, STALE_RUN_MS
 export { SCRAPE_TIMES, SCRAPE_TIMEZONE, SCRAPE_CRON, SCRAPE_CRON_UTC, slotId, slotTime, latestSlot, nextSlot, slotNear, needsCatchUp } from './slots';
 export { syncSources, sourceStatuses, setSourceEnabled, type SourceStatus } from './sources';
 export { CONNECTORS, connectorBySlug, missingEnv } from './connectors';
+export { searchRunPlan, cleanSearchQuery, SEARCH_TARGETS, SEARCH_RESULT_COUNTS, type SearchTarget, type SearchRunInput, type SearchRunPlan } from './searchRun';
 export { Http } from './http';
 export type { Connector, ConnectorContext, RawCandidate, CandidateData, RunCounts } from './types';

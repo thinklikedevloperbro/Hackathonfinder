@@ -49,6 +49,11 @@ export interface ScrapeOptions {
   slot?: string;
   /** Connector slugs; every enabled source when empty. */
   sources?: string[];
+  /**
+   * Settings for this run only, per source slug, laid over the saved Source.config (a one-off
+   * "Search and add" query, see src/searchRun.ts). Nothing is saved.
+   */
+  config?: Record<string, Record<string, unknown>>;
   /** The AgentRun to write progress into (from acquireRun). */
   runId?: string;
   /** Most candidates per source. */
@@ -843,7 +848,11 @@ export async function runScrape(opts: ScrapeOptions = {}): Promise<ScrapeResult>
           const s: Scouted = { connector, list: [], ok: false, warnings: 0, ctx: undefined as unknown as ConnectorContext };
           s.ctx = {
             http,
-            source: { slug: connector.slug, name: connector.name, config: settings.get(connector.slug)?.config ?? connector.defaultConfig ?? {} },
+            source: {
+              slug: connector.slug,
+              name: connector.name,
+              config: { ...(settings.get(connector.slug)?.config ?? connector.defaultConfig ?? {}), ...(opts.config?.[connector.slug] ?? {}) },
+            },
             limit: opts.limit && opts.limit > 0 ? opts.limit : Infinity,
             now,
             env,

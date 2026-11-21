@@ -161,6 +161,8 @@ export interface ScrapeRunSummary {
   status: ScrapeStatus;
   trigger: 'manual' | 'schedule' | 'api';
   sources: string[];
+  /** The query of a "Search and add" run. */
+  query?: string;
   startedAt: string;
   finishedAt?: string;
   startedBy?: string;

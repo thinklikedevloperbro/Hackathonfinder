@@ -85,6 +85,8 @@ export interface IAgentRun {
   source?: string;
   /** Sources a scrape run covers. */
   sources: string[];
+  /** The admin's search, for a "Search and add" run (only that query was searched). */
+  query?: string;
   status: RunStatus;
   trigger: 'schedule' | 'manual' | 'api';
   /** "2026-10-25T02:00+05:30" for scheduled runs, so one time slot never runs twice. */
@@ -177,6 +179,7 @@ const agentRunSchema = new Schema<IAgentRun>(
     agent: { type: String, enum: ['scrape', 'scout', 'pipeline', 'verifier', 'alerts', 'digest'], required: true },
     source: String,
     sources: { type: [String], default: [] },
+    query: { type: String, maxlength: 200 },
     status: { type: String, enum: ['queued', 'running', 'success', 'partial', 'failed', 'skipped'], default: 'running' },
     trigger: { type: String, enum: ['schedule', 'manual', 'api'], default: 'manual' },
     slot: String,

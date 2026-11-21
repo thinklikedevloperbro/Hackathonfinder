@@ -54,9 +54,70 @@ export function skipHost(url: string): boolean {
   return !host || SKIP_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 }
 
-/** Titles of round-ups ("Top 10 hackathons in Pune"), which list many events. */
+/**
+ * Titles of round-ups ("Top 10 hackathons in Pune"), which list many events, and of pages about
+ * hackathons in general rather than one event: a platform's home page ("HackIndia - India's
+ * Largest Hackathon Platform"), a starter kit or a how-to.
+ */
 export function looksLikeListPage(title: string): boolean {
-  return /\b(top \d+|best|list of|upcoming hackathons|hackathons (in|near|for|to)|all hackathons|hackathons 20\d\d|calendar|directory|winners|results?)\b/i.test(title);
+  return /\b(top \d+|best|list of|upcoming hackathons|hackathons (in|near|for|to)|all hackathons|hackathons 20\d\d|calendar|directory|winners|results?|hackathons? platform|starter kit|websites? to|how to (win|join|prepare|participate|organi[sz]e)|guide to)\b/i.test(title);
+}
+
+/**
+ * The dates a text gives for the hackathon itself: "Hackathon: 28–29 October 2026", "Hackathon
+ * Dates: November 28-29, 2026", "Hackathon and Expo: 23 December 2026". Every labelled line is
+ * tried in order, so a label without a date ("Hackathon – Kalinga University") doesn't hide a later one.
+ */
+export function eventDatesInText(text: string | undefined, now: Date): { start?: Date; end?: Date } {
+  const flat = (text ?? '').replace(/\s+/g, ' ');
+  const label = /\b(?:hackathon|event|grand finale|finale|competition|contest|main event)(?: (?:and|&) [a-z]+)?\s*(?:dates?|day|schedule|on)?\s*[:\-–—]\s*([^.\n]{4,90})/gi;
+  for (const m of flat.matchAll(label)) {
+    const d = datesFromText(m[1], now);
+    if (d.start) return { start: d.start, end: d.end };
+  }
+  return {};
+}
+
+/** Indian states and union territories, for telling a venue's city from its state ("…, Guntur, Andhra Pradesh"). */
+const INDIAN_STATES = new Set(
+  [
+    'andhra pradesh', 'arunachal pradesh', 'assam', 'bihar', 'chhattisgarh', 'goa', 'gujarat', 'haryana', 'himachal pradesh', 'jharkhand', 'karnataka', 'kerala',
+    'madhya pradesh', 'maharashtra', 'manipur', 'meghalaya', 'mizoram', 'nagaland', 'odisha', 'orissa', 'punjab', 'rajasthan', 'sikkim', 'tamil nadu', 'telangana',
+    'tripura', 'uttar pradesh', 'uttarakhand', 'west bengal', 'andaman and nicobar islands', 'chandigarh', 'dadra and nagar haveli and daman and diu', 'delhi',
+    'jammu and kashmir', 'ladakh', 'lakshadweep', 'puducherry', 'india',
+  ]
+);
+
+/**
+ * The venue a page states as a labelled field ("Venue: Kalinga University, Naya Raipur,
+ * Chhattisgarh"). Undefined for an online or "to be announced" venue.
+ */
+export function labelledVenue(text: string): string | undefined {
+  // The venue ends at a line break or at the next field's label ("… Andhra Pradesh Team Size: 3").
+  const m = text.match(
+    /\b[Vv]enue\s*[:\-–|]\s*([^\n|]{3,160}?)(?=\s+(?:Team|Registration|Mode|Dates?|Eligibility|Prizes?|Organi[sz]er|Contact|Duration|Domains?|Themes?|Tracks?|Fee|Entry|Last|Deadline|Timings?|Time|Mentor|Competition|Event|Rounds?)\b[^:\n]{0,25}:|\s*\n|\s*\||$)/
+  );
+  const v = cleanLine(m?.[1], 160);
+  if (!v || /^(online|virtual|tba|tbd|to be (announced|decided|confirmed)|will be (announced|shared|updated))\b/i.test(v)) return undefined;
+  return v;
+}
+
+/**
+ * The city of a venue line: a catalog city or locality it names, else the part before the
+ * state ("R.V.R. & J.C. College of Engineering, Guntur, Andhra Pradesh" → "Guntur").
+ */
+export function venueCity(venue: string): string | undefined {
+  const named = cityFromText(venue);
+  if (named) return named;
+  const parts = venue
+    .split(',')
+    .map((p) => p.replace(/\s*[-–]?\s*\d{6}\s*$/, '').trim())
+    .filter(Boolean);
+  while (parts.length > 1 && INDIAN_STATES.has(parts[parts.length - 1].toLowerCase())) parts.pop();
+  if (parts.length < 2) return undefined;
+  const last = parts[parts.length - 1];
+  if (last.split(/\s+/).length > 3 || /\d/.test(last) || /\b(college|university|institute|school|campus|hall|road|street|marg|nagar|block|building|centre|center|floor|park)\b/i.test(last)) return undefined;
+  return last;
 }
 
 const DAY = '(\\d{1,2})(?:st|nd|rd|th)?';

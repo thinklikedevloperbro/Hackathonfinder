@@ -1,6 +1,6 @@
 import 'server-only';
 import { AgentRun, connectDb, Types, User, type IAgentRun, type IRunItem } from '@hackathonfinder/db';
-import { failStaleRuns, launchScrape, setSourceEnabled, sourceStatuses } from '@hackathonfinder/agents';
+import { failStaleRuns, launchScrape, searchRunPlan, setSourceEnabled, sourceStatuses } from '@hackathonfinder/agents';
 
 // The website's door to the discovery engine (apps/agents): start a scrape, follow its
 // progress and list past runs. The admin dashboard's "Scrape now", the scheduled runs
@@ -48,6 +48,8 @@ export interface ScrapeRunSummary {
   status: ScrapeStatus;
   trigger: ScrapeTrigger;
   sources: string[];
+  /** The query of a "Search and add" run. */
+  query?: string;
   startedAt: string;
   finishedAt?: string;
   /** Handle of the admin who started it, for manual runs. */
@@ -103,6 +105,7 @@ function summary(run: LeanRun, handles: Map<string, string>): ScrapeRunSummary {
     status: run.status,
     trigger: run.trigger,
     sources: run.sources ?? [],
+    query: run.query || undefined,
     startedAt: iso(run.startedAt) ?? new Date(0).toISOString(),
     finishedAt: iso(run.finishedAt),
     startedBy: run.startedBy ? handles.get(String(run.startedBy)) : undefined,
@@ -138,6 +141,53 @@ export async function startScrape(opts: { trigger: ScrapeTrigger; sources?: stri
   const res = await launchScrape({ trigger: opts.trigger, sources, startedBy: opts.startedBy });
   // A slot only applies to scheduled runs, and those don't come through here with one.
   return { runId: res.runId, alreadyRunning: res.alreadyRunning === true || res.slotTaken === true };
+}
+
+/** Most web results a search reads on Vercel, where a function stops after five minutes. */
+export const HOSTED_WEB_RESULTS = 40;
+
+export interface SearchStart {
+  runId: string;
+  alreadyRunning: boolean;
+  /** The query as searched ("hackathon" added when it named no kind of event). */
+  query: string;
+  /** True when the web part was cut to HOSTED_WEB_RESULTS to fit the host's time limit. */
+  capped: boolean;
+  /** Settles when the run ends; the route keeps a serverless function alive until then. */
+  done?: Promise<void>;
+}
+
+/**
+ * "Search and add": searches the chosen places (the open web, LinkedIn, Instagram, Facebook)
+ * for one query and sends every result through the whole pipeline, like Scrape now does.
+ * Complete events go live; the run page lists what was added, merged or turned away.
+ */
+export async function startSearch(opts: { query: string; where: string[]; results: number; startedBy?: string }): Promise<SearchStart> {
+  await connectDb();
+  const hosted = Boolean(process.env.VERCEL);
+  const plan = searchRunPlan({ query: opts.query, where: opts.where, results: opts.results });
+  let capped = false;
+  if (hosted && plan.config.web && plan.pages * 20 > HOSTED_WEB_RESULTS) {
+    const pages = HOSTED_WEB_RESULTS / 20;
+    plan.config.web = { ...plan.config.web, searchPages: pages, maxPages: HOSTED_WEB_RESULTS + 10, maxCrawlPages: 10 };
+    capped = true;
+  }
+  const res = await launchScrape({
+    trigger: 'manual',
+    sources: plan.sources,
+    config: plan.config,
+    query: plan.query,
+    startedBy: opts.startedBy,
+    // Like the cron route: stop taking new items before the function's five-minute limit.
+    budgetMs: hosted ? 240_000 : undefined,
+  });
+  return {
+    runId: res.runId,
+    alreadyRunning: res.alreadyRunning === true || res.slotTaken === true,
+    query: plan.query,
+    capped,
+    done: 'done' in res ? res.done : undefined,
+  };
 }
 
 /** One run with everything it did, or null when there's no such run. */

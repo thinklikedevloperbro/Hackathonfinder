@@ -4,12 +4,15 @@ import { errorMessage } from './errors';
 import { runScrapeNow, startScheduler } from './launch';
 import { repairListings } from './repair';
 import { redact, runScrape } from './run';
+import { SEARCH_TARGETS, searchRunPlan } from './searchRun';
 import { sourceStatuses, syncSources } from './sources';
 
 // pnpm agents:run -- [--source unstop,devfolio] [--limit 20] [--dry-run]
 // pnpm agents:schedule            long-running worker: scrapes every six hours (02:00, 08:00, 14:00, 20:00 IST)
 // pnpm agents:sources -- [--sync] lists sources, missing keys and health
 // tsx src/cli.ts repair [--dry-run]  brings existing listings in line with the current rules
+// pnpm agents:search -- "hackathon pune december" [--where web,linkedin,instagram,facebook] [--results 40] [--dry-run]
+//                                 searches the web for one query and adds what it finds (Search and add)
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -41,6 +44,48 @@ async function run(): Promise<number> {
   const r = res.result!;
   print(`\nRun ${res.runId}: ${r.status}. ${r.counts.created} live, ${r.counts.review} for review, ${r.counts.updated} updated, ${r.counts.merged} merged, ${r.unchanged} unchanged, ${r.counts.rejected} rejected, ${r.counts.errors} errors.`);
   print(`Images stored: ${r.images.stored} (failed ${r.images.failed}); map lookups: ${r.geocoding.requests} (${r.geocoding.found} found); ${Math.round(r.durationMs / 1000)} s.`);
+  return r.status === 'failed' ? 1 : 0;
+}
+
+function printItems(items: Awaited<ReturnType<typeof runScrape>>['items']) {
+  for (const i of items) print(`  ${i.action.padEnd(8)} ${i.source.padEnd(11)} ${i.title.slice(0, 70)}${i.city ? ` · ${i.city}` : i.mode === 'online' ? ' · Online' : ''}${i.reason ? `  (${i.reason.slice(0, 90)})` : ''}`);
+}
+
+/** Search and add: one query through the search API and the whole pipeline. */
+async function search(): Promise<number> {
+  const words: string[] = [];
+  for (let i = 3; i < process.argv.length; i++) {
+    const a = process.argv[i];
+    if (a.startsWith('--')) {
+      if (a !== '--dry-run' && process.argv[i + 1] && !process.argv[i + 1].startsWith('--')) i++;
+      continue;
+    }
+    words.push(a);
+  }
+  let plan: ReturnType<typeof searchRunPlan>;
+  try {
+    plan = searchRunPlan({ query: words.join(' '), where: arg('where')?.split(',').filter(Boolean), results: Number(arg('results')) || undefined });
+  } catch (err) {
+    print(`${errorMessage(err)}\nUsage: tsx src/cli.ts search "<query>" [--where ${SEARCH_TARGETS.join(',')}] [--results 20|40|60|80|100] [--dry-run]`);
+    return 2;
+  }
+  const dryRun = has('dry-run') || !isDbConfigured();
+  print(`Searching "${plan.query}" on ${plan.sources.join(', ')} (${plan.pages * 20} results each)${dryRun ? ', dry run: nothing is saved' : ''}.`);
+  if (dryRun) {
+    const res = await runScrape({ trigger: 'manual', sources: plan.sources, config: plan.config, dryRun: true, log: print, useDb: isDbConfigured() });
+    printItems(res.items);
+    print(`\n${res.status}: ${JSON.stringify(res.counts)} unchanged ${res.unchanged} in ${Math.round(res.durationMs / 1000)} s`);
+    return res.status === 'failed' ? 1 : 0;
+  }
+  await connectDb();
+  const res = await runScrapeNow({ trigger: 'manual', sources: plan.sources, config: plan.config, query: plan.query, log: print });
+  if (res.skipped) {
+    print(res.skipped === 'already-running' ? `A scrape is already running (run ${res.runId}); try again when it ends.` : `Skipped (run ${res.runId}).`);
+    return 1;
+  }
+  const r = res.result!;
+  printItems(r.items);
+  print(`\nRun ${res.runId}: ${r.status}. ${r.counts.found} found, ${r.counts.created} added live, ${r.counts.updated + r.counts.merged} already listed (updated or merged), ${r.unchanged} unchanged, ${r.counts.rejected} rejected, ${r.counts.errors} errors, ${Math.round(r.durationMs / 1000)} s.`);
   return r.status === 'failed' ? 1 : 0;
 }
 
@@ -90,9 +135,9 @@ async function repair(): Promise<number> {
 async function main() {
   loadEnv();
   const command = process.argv[2];
-  const commands: Record<string, () => Promise<number>> = { run, schedule, sources, repair };
+  const commands: Record<string, () => Promise<number>> = { run, search, schedule, sources, repair };
   if (!command || !commands[command]) {
-    print('Usage: tsx src/cli.ts run [--source a,b] [--limit n] [--dry-run] | schedule [--no-catch-up] | sources [--sync] | repair [--dry-run]');
+    print('Usage: tsx src/cli.ts run [--source a,b] [--limit n] [--dry-run] | search "<query>" [--where web,linkedin] [--results 40] [--dry-run] | schedule [--no-catch-up] | sources [--sync] | repair [--dry-run]');
     process.exitCode = 2;
     return;
   }

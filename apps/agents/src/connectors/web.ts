@@ -6,7 +6,7 @@ import { modeFromText } from '../pipeline/normalize';
 import { SEARCH_KEYS, searchProvider, type SearchResult } from '../search';
 import { HACKATHON_WORDS, absoluteUrl, cleanLine, hostOf, normalizeUrl } from '../text';
 import type { CandidateData, Connector, ConnectorContext, RawCandidate } from '../types';
-import { QR_WORDS, datesFromText, eventTitle, leadCity, looksLikeListPage, rotatingCities, searchYears, skipHost } from './leads';
+import { QR_WORDS, datesFromText, eventDatesInText, eventTitle, labelledVenue, leadCity, looksLikeListPage, rotatingCities, searchYears, skipHost, venueCity } from './leads';
 import { eventLinks, shouldCrawl } from '../discovery/crawl';
 import { discoveryQueries } from '../discovery/queries';
 import { sitemapSeedsForRun } from '../discovery/seeds';
@@ -78,12 +78,74 @@ export function registerLink(page: Pick<HtmlPage, 'html' | 'url'>): string | und
   return links.sort((a, b) => b.score - a.score)[0]?.href;
 }
 
+/**
+ * News, blog and press pages: they report on an event (often a past one, with the article's own
+ * dates in the text) instead of being its page, so their text is never read as one event.
+ */
+export function isArticleUrl(url: string): boolean {
+  try {
+    return /\/(news|blogs?|press(-releases?)?|articles?|stories|story|insights|media-coverage|announcements?)(\/|$)/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The mode a page states as a labelled field ("Mode: Online", "Mode of Conduct: Offline",
+ * "Venue: Online"). Unlike a loose word ("Apply Online" in a site's title), a label is the
+ * organizer saying how the event runs.
+ */
+export function labelledMode(text: string): CandidateData['mode'] {
+  const m =
+    text.match(/\b(?:event |competition |participation )?mode(?: of (?:conduct|event|participation|competition|the event))?\s*[:\-–|]\s*(online|offline|hybrid|in[- ]person|virtual|physical)\b/i) ??
+    text.match(/\bvenue\s*[:\-–|]\s*(online|virtual)\b/i);
+  if (!m) return undefined;
+  const v = m[1].toLowerCase();
+  return v === 'hybrid' ? 'hybrid' : v === 'online' || v === 'virtual' ? 'online' : 'offline';
+}
+
+const HALF_DAY = 12 * 3600_000;
+
+/**
+ * What a page about one event states in its text when its schema.org data leaves it out or
+ * gets it wrong (Internshala's competition pages are the common case):
+ * - the mode as a labelled field ("Mode of Conduct: Offline");
+ * - the venue and its city ("Venue: R.V.R. & J.C. College of Engineering, Guntur, Andhra Pradesh")
+ *   when the data names only the country;
+ * - the hackathon's own dates ("Hackathon: 18–19 February 2027") when they fall after the data's
+ *   dates: those were the application window, so its end becomes the registration deadline.
+ */
+export function fromPageText(data: CandidateData, text: string, now: Date): Partial<CandidateData> {
+  const out: Partial<CandidateData> = {};
+  const mode = data.mode ?? labelledMode(text);
+  if (mode !== data.mode) out.mode = mode;
+  if (mode && mode !== 'online' && !data.city && !data.venue) {
+    const venue = labelledVenue(text);
+    if (venue) {
+      out.venue = venue;
+      const city = venueCity(venue);
+      if (city) out.city = city;
+    }
+  }
+  const windowEnd = data.endDate ?? data.startDate;
+  const end = windowEnd ? new Date(windowEnd) : undefined;
+  const named = eventDatesInText(text, now);
+  if (named.start && end && !Number.isNaN(end.getTime()) && named.start.getTime() > end.getTime() + HALF_DAY) {
+    out.registrationDeadline = data.registrationDeadline ?? windowEnd;
+    out.startDate = named.start.toISOString();
+    out.endDate = (named.end ?? named.start).toISOString();
+  }
+  return out;
+}
+
 /** Candidates from one result page: its schema.org events, or the page itself when it is about one hackathon. */
 export function pageCandidates(page: HtmlPage, opts: { now: Date; city?: City; listingSource: string }): RawCandidate[] {
   const out: RawCandidate[] = [];
-  for (const ev of page.events.slice(0, 12)) {
+  const events = page.events.slice(0, 12);
+  for (const ev of events) {
     const c = eventToCandidate(ev, page.url);
     if (!c || !HACKATHON_WORDS.test(`${c.title}\n${(c.text ?? '').slice(0, 3000)}`)) continue;
+    c.data = { ...c.data, ...(events.length === 1 ? fromPageText(c.data, page.text.slice(0, 20_000), opts.now) : {}) };
     c.data = { ...c.data, imageUrl: c.data.imageUrl ?? page.meta.image, listingSource: opts.listingSource, flags: [FLAG] };
     c.imageUrls = [...new Set([...c.imageUrls, ...(page.meta.image ? [page.meta.image] : [])])].slice(0, 3);
     out.push(c);
@@ -91,7 +153,7 @@ export function pageCandidates(page: HtmlPage, opts: { now: Date; city?: City; l
   if (out.length) return out;
 
   const title = cleanLine(page.meta.title, 140);
-  if (!title || !HACKATHON_WORDS.test(title) || looksLikeListPage(title)) return [];
+  if (!title || !HACKATHON_WORDS.test(title) || looksLikeListPage(title) || isArticleUrl(page.url)) return [];
   const text = page.text.slice(0, 20_000);
   const dates = datesFromText(`${page.meta.description ?? ''}\n${text}`, opts.now);
   const city = leadCity(`${title}\n${text.slice(0, 5000)}`, opts.city);
@@ -102,7 +164,7 @@ export function pageCandidates(page: HtmlPage, opts: { now: Date; city?: City; l
   const data: CandidateData = {
     title,
     organizer: cleanLine(page.meta.siteName, 140) || undefined,
-    mode: modeFromText(`${title}\n${text}`) ?? (city ? 'offline' : undefined),
+    mode: labelledMode(text) ?? modeFromText(`${title}\n${text}`) ?? (city ? 'offline' : undefined),
     city,
     country: city ? 'India' : undefined,
     startDate: dates.start?.toISOString(),
@@ -124,7 +186,7 @@ export function pageCandidates(page: HtmlPage, opts: { now: Date; city?: City; l
  */
 export function snippetCandidate(r: SearchResult, opts: { now: Date; city?: City; listingSource: string }): RawCandidate | null {
   const full = `${r.title}\n${r.snippet}`;
-  if (!HACKATHON_WORDS.test(full)) return null;
+  if (!HACKATHON_WORDS.test(full) || isArticleUrl(r.url)) return null;
   const title = eventTitle(r.title);
   if (!title || !HACKATHON_WORDS.test(title) || looksLikeListPage(title)) return null;
   const dates = datesFromText(full, opts.now);
@@ -237,39 +299,45 @@ export const web: Connector = {
   },
   async fetch(ctx: ConnectorContext): Promise<RawCandidate[]> {
     const cfg = ctx.source.config ?? {};
+    const listOption = (value: unknown, splitCommas = true): string[] => {
+      const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(splitCommas ? /[\n,]+/ : /\n+/) : [];
+      return raw.map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean).slice(0, 50);
+    };
+    // "Search and add" (src/searchRun.ts): only the admin's own queries, read deeper, and
+    // nothing else (no query matrix, sitemaps or seed pages).
+    const ownQueries = cfg.queriesOnly === true ? listOption(cfg.queries, false).slice(0, 10) : [];
+    const queriesOnly = ownQueries.length > 0;
     const deep = cfg.deep !== false;
     const perRun = intOption(cfg.citiesPerRun, deep ? 6 : 4, 1, 14);
     const maxQueries = intOption(cfg.maxQueries, deep ? 48 : 24, 1, 200);
-    const searchPages = intOption(cfg.searchPages, 1, 1, 3);
+    const searchPages = intOption(cfg.searchPages, 1, 1, queriesOnly ? 5 : 3);
     const maxPages = intOption(cfg.maxPages, deep ? 90 : 30, 1, 400);
     const crawlDepth = intOption(cfg.crawlDepth, deep ? 1 : 0, 0, 2);
     const maxCrawlPages = intOption(cfg.maxCrawlPages, deep ? 30 : 0, 0, 150);
     const maxLinksPerPage = intOption(cfg.maxLinksPerPage, 20, 1, 100);
-    const sitemaps = cfg.sitemaps !== false;
+    const sitemaps = cfg.sitemaps !== false && !queriesOnly;
     const sitemapSeeds = intOption(cfg.sitemapSeeds, deep ? 6 : 0, 0, 10);
     const maxSitemapUrls = intOption(cfg.maxSitemapUrls, deep ? 120 : 0, 0, 500);
     const maxSitemapPages = intOption(cfg.maxSitemapPages, deep ? 30 : 0, 0, 200);
     const snippets = cfg.snippets !== false;
 
-    const listOption = (value: unknown, splitCommas = true): string[] => {
-      const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(splitCommas ? /[\n,]+/ : /\n+/) : [];
-      return raw.map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean).slice(0, 50);
-    };
     const extraQueries = listOption(cfg.extraQueries, false).slice(0, 25);
-    const seedUrls = listOption(cfg.seedUrls)
-      .map((u) => absoluteUrl(u))
-      .filter((u): u is string => Boolean(u))
-      .slice(0, 25);
+    const seedUrls = queriesOnly
+      ? []
+      : listOption(cfg.seedUrls)
+          .map((u) => absoluteUrl(u))
+          .filter((u): u is string => Boolean(u))
+          .slice(0, 25);
 
     const provider = searchProvider(ctx.http, ctx.env);
-    const queries = [
-      ...extraQueries.map((query) => ({ query, kind: 'india' as const, weight: 200, city: undefined })),
-      ...discoveryQueries(ctx.now, { cities: rotatingCities(ctx.now, perRun), max: maxQueries, deep }),
-    ];
+    const queries: { query: string; city?: City }[] = queriesOnly
+      ? ownQueries.map((query) => ({ query }))
+      : [...extraQueries.map((query) => ({ query })), ...discoveryQueries(ctx.now, { cities: rotatingCities(ctx.now, perRun), max: maxQueries, deep })];
     const say = (line: string) => ctx.progress?.(line);
 
     const plannedSitemaps = sitemaps ? sitemapSeeds : 0;
-    ctx.log(`web: ${deep ? 'deep scan' : 'scan'} — ${queries.length} queries, ${perRun} cities, ${plannedSitemaps} sitemap seeds, ${maxPages} page budget`);
+    if (queriesOnly) ctx.log(`web: search "${ownQueries.join('", "')}" — up to ${searchPages} result page${searchPages === 1 ? '' : 's'} each, ${maxPages} page budget`);
+    else ctx.log(`web: ${deep ? 'deep scan' : 'scan'} — ${queries.length} queries, ${perRun} cities, ${plannedSitemaps} sitemap seeds, ${maxPages} page budget`);
     say('Web search: starting');
 
     // 1. Search. Results are collected first, then visited best-first, so one

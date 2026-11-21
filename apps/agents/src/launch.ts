@@ -8,14 +8,17 @@ import { latestSlot, needsCatchUp, SCRAPE_CRON, SCRAPE_TIMEZONE, slotId } from '
 // Starting scrapes from anywhere: "Scrape now" (background), Vercel Cron (awaited),
 // and the 02:00 / 14:00 timers in the website and the agents worker.
 
-export interface LaunchOptions extends Pick<ScrapeOptions, 'sources' | 'limit' | 'budgetMs' | 'log'> {
+export interface LaunchOptions extends Pick<ScrapeOptions, 'sources' | 'config' | 'limit' | 'budgetMs' | 'log'> {
   trigger: Trigger;
   startedBy?: string;
   slot?: string;
+  /** A "Search and add" run's query (kept on the run; the search itself is in `config`). */
+  query?: string;
 }
 
 export type LaunchResult =
-  | { runId: string; alreadyRunning: false; slotTaken?: false }
+  /** `done` settles when the background run ends (serverless hosts keep the function alive until then). */
+  | { runId: string; alreadyRunning: false; slotTaken?: false; done: Promise<void> }
   | { runId: string; alreadyRunning: true; slotTaken?: false }
   | { runId: string; alreadyRunning: false; slotTaken: true };
 
@@ -25,17 +28,20 @@ export type LaunchResult =
  */
 export async function launchScrape(opts: LaunchOptions): Promise<LaunchResult> {
   await connectDb();
-  const lock = await acquireRun({ trigger: opts.trigger, sources: opts.sources, startedBy: opts.startedBy, slot: opts.slot });
+  const lock = await acquireRun({ trigger: opts.trigger, sources: opts.sources, startedBy: opts.startedBy, slot: opts.slot, query: opts.query });
   if (lock.kind === 'already-running') return { runId: lock.runId, alreadyRunning: true };
   if (lock.kind === 'slot-taken') return { runId: lock.runId, alreadyRunning: false, slotTaken: true };
-  void runScrape({ ...opts, runId: lock.runId }).catch((err) => markRunFailed(lock.runId, err));
-  return { runId: lock.runId, alreadyRunning: false };
+  const done = runScrape({ ...opts, runId: lock.runId }).then(
+    () => undefined,
+    (err) => markRunFailed(lock.runId, err)
+  );
+  return { runId: lock.runId, alreadyRunning: false, done };
 }
 
 /** Like launchScrape, but waits for the run to finish (cron routes on serverless hosts). */
 export async function runScrapeNow(opts: LaunchOptions): Promise<{ runId: string; skipped?: 'already-running' | 'slot-taken'; result?: ScrapeResult }> {
   await connectDb();
-  const lock = await acquireRun({ trigger: opts.trigger, sources: opts.sources, startedBy: opts.startedBy, slot: opts.slot });
+  const lock = await acquireRun({ trigger: opts.trigger, sources: opts.sources, startedBy: opts.startedBy, slot: opts.slot, query: opts.query });
   if (lock.kind !== 'started') return { runId: lock.runId, skipped: lock.kind };
   try {
     const result = await runScrape({ ...opts, runId: lock.runId });

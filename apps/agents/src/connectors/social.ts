@@ -146,32 +146,51 @@ export function socialQueries(net: Network, now: Date, cities: City[], deep = fa
   return out.map((q) => ({ ...q, recent: !/\/events\b/.test(q.query) }));
 }
 
+/**
+ * "Search and add" (src/searchRun.ts): the admin's own words on this network only, e.g.
+ * "top trending hackathon" → `site:linkedin.com/posts top trending hackathon`. Posts ask for the
+ * past month (older posts are about events that are over); event pages don't.
+ */
+export function ownSocialQueries(net: Network, queries: string[]): { query: string; recent: boolean }[] {
+  return queries.map((q) => ({ query: `${net.site} ${q}`, recent: !/\/events\b/.test(net.site) }));
+}
+
 async function searchLeads(net: Network, ctx: ConnectorContext): Promise<RawCandidate[]> {
   const provider = searchProvider(ctx.http, ctx.env);
   // An official API answers every query; DuckDuckGo blocks after a few, so it gets the short list.
   const deep = provider.official;
-  const perRun = Number(ctx.source.config.citiesPerRun) || (deep ? 6 : 3);
+  const cfg = ctx.source.config ?? {};
+  const own = cfg.queriesOnly === true && Array.isArray(cfg.queries) ? cfg.queries.filter((q): q is string => typeof q === 'string' && q.trim().length > 0).slice(0, 10) : [];
+  const pages = own.length ? Math.max(1, Math.min(5, Math.round(Number(cfg.searchPages) || 1))) : 1;
+  const perRun = Number(cfg.citiesPerRun) || (deep ? 6 : 3);
+  const queries: { query: string; city?: City; recent: boolean }[] = own.length ? ownSocialQueries(net, own) : socialQueries(net, ctx.now, rotatingCities(ctx.now, perRun), deep);
+  if (own.length) ctx.log(`${net.slug}: search "${own.join('", "')}" — up to ${pages} result page${pages === 1 ? '' : 's'}`);
   const out: RawCandidate[] = [];
   const seen = new Set<string>();
   let searched = 0;
-  for (const { query, city, recent } of socialQueries(net, ctx.now, rotatingCities(ctx.now, perRun), deep)) {
-    let results: SearchResult[];
-    try {
-      results = await provider.search(query, { recent });
-      searched++;
-    } catch (err) {
-      // A challenge page ends this source for the run; with nothing found at all it counts as blocked.
-      if (err instanceof BlockedError && !searched) throw err;
-      ctx.warn(`${net.slug}: search stopped (${errorMessage(err)})`);
-      break;
-    }
-    for (const r of results) {
-      const lead = socialLead(r, net, { now: ctx.now, city, listingSource: net.slug });
-      if (lead && !seen.has(lead.url)) {
-        seen.add(lead.url);
-        out.push(lead);
+  search: for (const { query, city, recent } of queries) {
+    for (let page = 0; page < pages; page++) {
+      let results: SearchResult[];
+      try {
+        ctx.progress?.(`${net.label}: search${pages > 1 ? ` page ${page + 1}/${pages}` : ''}`);
+        results = await provider.search(query, { recent, page });
+        searched++;
+      } catch (err) {
+        // A challenge page ends this source for the run; with nothing found at all it counts as blocked.
+        if (err instanceof BlockedError && !searched) throw err;
+        ctx.warn(`${net.slug}: search stopped (${errorMessage(err)})`);
+        break search;
       }
-      if (out.length >= ctx.limit) return out;
+      for (const r of results) {
+        const lead = socialLead(r, net, { now: ctx.now, city, listingSource: net.slug });
+        if (lead && !seen.has(lead.url)) {
+          seen.add(lead.url);
+          out.push(lead);
+        }
+        if (out.length >= ctx.limit) return out;
+      }
+      // A short page is the last one.
+      if (results.length < 8) break;
     }
   }
   ctx.log(`${net.slug}: ${out.length} posts from ${searched} ${provider.id} searches`);
@@ -280,7 +299,8 @@ export const instagram = socialConnector(NETWORKS.instagram, {
   // Graph API images are short-lived CDN links: they are only kept as our own stored copy.
   storeImages: false,
   async fetch(ctx) {
-    const api = await graphLeads(ctx);
+    // A one-off search reads only its own query; the hashtag rotation waits for the scheduled runs.
+    const api = ctx.source.config?.queriesOnly === true ? [] : await graphLeads(ctx);
     let search: RawCandidate[] = [];
     try {
       search = await searchLeads(NETWORKS.instagram, ctx);

@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { htmlToText } from '@hackathonfinder/ai';
+import { htmlToText, inferMode } from '@hackathonfinder/ai';
 import type { Mode } from '@hackathonfinder/shared';
 import type { CandidateData, RawCandidate } from './types';
 import { absoluteUrl, cleanLine, decodeEntities } from './text';
@@ -107,17 +107,41 @@ function num(v: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+const MODE_WORDS = /\b(online|virtual|remote|offline|in[- ]person|on[- ]campus|venue|on[- ]site|hybrid)\b/i;
+
+/**
+ * A Place that names nothing but a country (Internshala: `addressLocality: "India"`,
+ * `addressCountry: "IN"`): the event is nationwide, not at a venue, so it says nothing about
+ * whether people meet in person.
+ */
+export function countryOnlyPlace(place: Obj, addr: Obj | undefined): boolean {
+  if (isObj(place.geo)) return false;
+  const country = countryName(addr?.addressCountry)?.toLowerCase();
+  const parts = [str(place.name), typeof place.address === 'string' ? place.address : undefined, str(addr?.streetAddress), str(addr?.addressLocality), str(addr?.addressRegion), str(addr?.postalCode)]
+    .map((p) => p?.trim().toLowerCase())
+    .filter((p): p is string => Boolean(p) && p !== country && p !== 'in' && p !== 'india');
+  return parts.length === 0;
+}
+
 /** A schema.org Event as a candidate: dates, place, mode, offers and images, read as-is. */
 export function eventToCandidate(ev: Obj, pageUrl: string): RawCandidate | null {
   const title = cleanLine(ev.name, 140);
   if (!title) return null;
   const url = absoluteUrl(ev.url, pageUrl) ?? pageUrl;
+  const description = typeof ev.description === 'string' ? decodeEntities(ev.description.replace(/<[^>]+>/g, ' ')).trim() : '';
   const locations = toArray(ev.location).filter((l) => isObj(l) || typeof l === 'string');
-  const place = locations.find((l): l is Obj => isObj(l) && (/Place|PostalAddress/i.test(String(l['@type'])) || 'address' in l));
+  const found = locations.find((l): l is Obj => isObj(l) && (/Place|PostalAddress/i.test(String(l['@type'])) || 'address' in l));
+  const foundAddr = found ? (isObj(found.address) ? found.address : found['@type'] === 'PostalAddress' ? found : undefined) : undefined;
+  // A country-only place is no venue: the mode comes from the event's own words, or stays unknown.
+  const nationwide = found ? countryOnlyPlace(found, foundAddr) : false;
+  const place = nationwide ? undefined : found;
   const virtual = locations.find((l) => (isObj(l) && /VirtualLocation/i.test(String(l['@type']))) || (typeof l === 'string' && /^https?:/.test(l)));
-  const mode = attendanceMode(ev.eventAttendanceMode) ?? (place && virtual ? 'hybrid' : place ? 'offline' : virtual ? 'online' : undefined);
+  const words = `${title}\n${description}`;
+  const mode =
+    attendanceMode(ev.eventAttendanceMode) ??
+    (place && virtual ? 'hybrid' : place ? 'offline' : virtual ? 'online' : nationwide && MODE_WORDS.test(words) ? inferMode(words) : undefined);
 
-  const addr = place ? (isObj(place.address) ? place.address : place['@type'] === 'PostalAddress' ? place : undefined) : undefined;
+  const addr = place ? foundAddr : undefined;
   const addressText = place && typeof place.address === 'string' ? place.address : undefined;
   const geo = place && isObj(place.geo) ? place.geo : undefined;
   const offer = toArray(ev.offers).find(isObj);
@@ -140,7 +164,7 @@ export function eventToCandidate(ev: Obj, pageUrl: string): RawCandidate | null 
     venue: place ? cleanLine(place.name, 200) || undefined : undefined,
     address: addressText ?? (addr ? [addr.streetAddress, addr.addressLocality, addr.addressRegion].map((x) => str(x)).filter(Boolean).join(', ') || undefined : undefined),
     city: addr ? str(addr.addressLocality) : undefined,
-    country: addr ? countryName(addr.addressCountry) : undefined,
+    country: addr ? countryName(addr.addressCountry) : nationwide ? countryName(foundAddr?.addressCountry) ?? (/\bindia\b/i.test(JSON.stringify(found)) ? 'India' : undefined) : undefined,
     lat: num(geo?.latitude),
     lng: num(geo?.longitude),
     organizer: organizer ? cleanLine(organizer, 140) : undefined,
@@ -149,6 +173,5 @@ export function eventToCandidate(ev: Obj, pageUrl: string): RawCandidate | null 
     imageUrl: images[0],
     registrationUrl: absoluteUrl(offer?.url, pageUrl) ?? url,
   };
-  const description = typeof ev.description === 'string' ? decodeEntities(ev.description.replace(/<[^>]+>/g, ' ')).trim() : '';
   return { url, title, text: [title, description].filter(Boolean).join('\n\n'), data, imageUrls: images.slice(0, 3) };
 }

@@ -63,6 +63,24 @@ bot challenges and CAPTCHAs remain out of scope, and a source that hits one is m
 runs every enabled source. Both use the same run lock and 40-minute budget; the website's Vercel cron
 stops taking new items after four minutes and leaves the rest for the next run.
 
+**Search and add** (top of the admin Scraper page, or `pnpm agents:search`) searches for one query an
+admin types, e.g. "trending hackathons India" or "hackathon Pune this weekend", on the places they
+pick: the open web, and public posts on LinkedIn, Instagram and Facebook (found through search, never
+crawled). A query that names no kind of event gets "hackathon" added. Each place reads 20 to 100
+results (one search request per 20), every result page is opened, and what it finds goes through the
+same pipeline as Scrape now, so complete events go live and the run view lists them with a Remove
+button. Only the chosen sources run, and only with that query: no query matrix, sitemaps or seed
+pages (`src/searchRun.ts` builds a per-run `config` that `runScrape` lays over `Source.config`; the
+run keeps the query in `AgentRun.query`). On Vercel the web part reads at most 40 results so the
+run fits the five-minute function limit; run bigger searches from a computer.
+
+Pages about one event are read with the page's own labelled fields when its schema.org data falls
+short: "Mode: Online", "Venue: Kalinga University, Naya Raipur, Chhattisgarh" (its city goes on the
+map), and "Hackathon: 18–19 February 2027" when that is after the data's dates (those were the
+application window, so its end becomes the registration deadline). A schema.org place that names
+only the country is nationwide, not in person. News, blog and press pages, and a platform's own home
+page ("… India's Largest Hackathon Platform"), are never read as an event.
+
 The `web` source reads its knobs from `Source.config` (the defaults are in
 `src/connectors/web.ts`): `citiesPerRun`, `maxQueries`, `searchPages`, `maxPages`, `crawlDepth`,
 `maxCrawlPages`, `maxLinksPerPage`, `sitemaps`, `sitemapSeeds`, `maxSitemapUrls`,
@@ -76,6 +94,7 @@ newline-separated string.
 pnpm agents:run                                  # every enabled source, written to MONGODB_URI
 pnpm agents:run --source unstop,devfolio --limit 20
 pnpm agents:run --dry-run                        # read and show what would happen; nothing is written or uploaded
+pnpm agents:search "hackathon pune december" --where web,linkedin --results 60   # Search and add (--dry-run to preview)
 pnpm agents:sources                              # sources, missing keys, health; add --sync to create the Source docs
 pnpm agents:schedule                             # long-running worker: scrapes every six hours (02:00, 08:00, 14:00, 20:00 India time)
 pnpm agents:repair                               # bring existing listings in line with the current rules (--dry-run to preview)

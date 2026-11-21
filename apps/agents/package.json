@@ -10,6 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "run": "tsx src/cli.ts run",
+    "search": "tsx src/cli.ts search",
     "schedule": "tsx src/cli.ts schedule",
     "sources": "tsx src/cli.ts sources",
     "repair": "tsx src/cli.ts repair",

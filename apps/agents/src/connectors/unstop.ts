@@ -2,7 +2,7 @@ import type { Mode } from '@hackathonfinder/shared';
 import { parseDate } from '../dates';
 import { cleanLine } from '../text';
 import type { CandidateData, Connector, ConnectorContext, RawCandidate } from '../types';
-import { datesFromText } from './leads';
+import { eventDatesInText } from './leads';
 import { arr, eligibilityFrom, firstImage, int, isObj, labels, moneyLine, num, plainText, str, url, type Obj } from './util';
 
 // Unstop's public listing API (robots.txt allows /api/public/*). The list has most
@@ -53,14 +53,6 @@ interface DateRow {
   title: string;
   start?: Date;
   end?: Date;
-}
-
-/** "Hackathon: 28–29 October 2026", "Hackathon Dates: November 28-29, 2026" in the description. */
-export function eventDatesInText(text: string | undefined, now: Date): { start?: Date; end?: Date } {
-  const m = (text ?? '').replace(/\s+/g, ' ').match(/\b(?:hackathon|event|grand finale|finale|competition|contest|main event)\s*(?:dates?|day|schedule|on)?\s*[:\-–—]\s*([^.\n]{4,90})/i);
-  if (!m) return {};
-  const d = datesFromText(m[1], now);
-  return d.start ? { start: d.start, end: d.end } : {};
 }
 
 const sameDay = (a: Date, b: Date) => a.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === b.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
