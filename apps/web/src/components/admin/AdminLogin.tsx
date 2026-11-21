@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn, signOut } from 'next-auth/react';
 import { LogIn } from 'lucide-react';
+import { BrandMark } from '@/components/BrandMark';
 import { Button, ErrorBox, inputClass, labelClass, Notice } from './ui';
 
 const NOT_ADMIN = 'This account isn’t an admin.';
@@ -87,7 +88,10 @@ export default function AdminLogin({
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
-        <p className="text-sm font-semibold">HackathonFinder</p>
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <BrandMark className="h-7 w-7 shrink-0" />
+          HackathonFinder
+        </p>
         <h1 className="mt-1 text-2xl font-semibold">Admin sign in</h1>
         <p className="mt-1 text-sm text-neutral-500">For the HackathonFinder team only.</p>
 

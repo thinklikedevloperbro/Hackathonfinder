@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import useSWR from 'swr';
 import { BarChart3, ExternalLink, Flag, Inbox, LayoutDashboard, ListChecks, LogOut, Menu, MessagesSquare, Radar, Settings, Users, X } from 'lucide-react';
+import { BrandMark } from '@/components/BrandMark';
 import { cn } from '@/lib/cn';
 
 interface Counts {
@@ -62,9 +63,12 @@ export default function AdminShell({ admin, children }: { admin: { handle: strin
     <div className="flex min-h-screen flex-col lg:flex-row">
       <aside className="border-b border-neutral-300 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-56 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
         <div className="flex h-14 items-center justify-between px-4 lg:h-auto lg:py-5">
-          <Link href="/admin" className="leading-tight">
-            <span className="block text-sm font-semibold">HackathonFinder</span>
-            <span className="block text-[11px] uppercase tracking-[0.2em] text-neutral-500">Admin</span>
+          <Link href="/admin" className="flex items-center gap-2.5 leading-tight">
+            <BrandMark className="h-8 w-8 shrink-0" />
+            <span>
+              <span className="block text-sm font-semibold">HackathonFinder</span>
+              <span className="block text-[11px] uppercase tracking-[0.2em] text-neutral-500">Admin</span>
+            </span>
           </Link>
           <button
             type="button"

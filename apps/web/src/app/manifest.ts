@@ -12,9 +12,12 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#0e0d0b',
     lang: 'en',
     categories: ['education', 'productivity', 'social'],
+    // Built from public/brand/hackathonfinder-icon.png by scripts/brand-icons.py. The maskable
+    // one keeps the ticket inside Android's safe zone so circle and squircle crops don't clip it.
     icons: [
-      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
-      { src: '/favicon.ico', sizes: '48x48', type: 'image/x-icon' },
+      { src: '/brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/brand/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
 }

@@ -128,7 +128,8 @@ export function siteJsonLd() {
         name: siteConfig.name,
         alternateName: [siteConfig.domain, 'Hackathon Finder'],
         url: siteConfig.url,
-        logo: { '@type': 'ImageObject', url: abs('/icon.svg') },
+        // Google wants a raster logo of at least 112 px for the knowledge panel.
+        logo: { '@type': 'ImageObject', url: abs('/brand/icon-512.png'), width: 512, height: 512 },
         description: siteConfig.description,
         email: `mailto:${siteConfig.email}`,
         foundingDate: siteConfig.foundingDate,

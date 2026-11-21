@@ -21,10 +21,13 @@ function toHtml(email: Email): string {
     .split(/\n\s*\n/)
     .map((p) => `<p style="margin:0 0 16px;line-height:1.55">${esc(p).replace(/\n/g, '<br>')}</p>`)
     .join('');
+  // Signboard yellow with black text, as on the site; square-cornered, not a pill.
   const button = email.action
-    ? `<p style="margin:24px 0"><a href="${email.action.url}" style="background:#ec3750;color:#ffffff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;display:inline-block">${esc(email.action.label)}</a></p>`
+    ? `<p style="margin:24px 0"><a href="${email.action.url}" style="background:#ffc629;color:#16130f;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:700;display:inline-block">${esc(email.action.label)}</a></p>`
     : '';
-  return `<!doctype html><html><body style="margin:0;background:#f9fafc;font-family:Figtree,Arial,sans-serif;color:#17171d"><div style="max-width:520px;margin:0 auto;padding:32px 24px"><p style="font-weight:800;font-size:18px;margin:0 0 24px">Hackathon<span style="color:#ec3750">Finder</span></p>${paragraphs}${button}<p style="margin:32px 0 0;font-size:12px;color:#6b6b76">You got this email because of your HackathonFinder account. If it wasn’t you, you can ignore it.</p></div></body></html>`;
+  // Mail clients don't render SVG, so the header uses the PNG app icon by absolute URL.
+  const header = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td style="padding-right:10px;vertical-align:middle"><img src="${siteUrl()}/brand/icon-192.png" width="40" height="40" alt="" style="display:block;border:0"></td><td style="vertical-align:middle;font-weight:800;font-size:18px">Hackathon<span style="color:#c8261d">Finder</span></td></tr></table>`;
+  return `<!doctype html><html><body style="margin:0;background:#f9fafc;font-family:Barlow,Arial,sans-serif;color:#16130f"><div style="max-width:520px;margin:0 auto;padding:32px 24px">${header}${paragraphs}${button}<p style="margin:32px 0 0;font-size:12px;color:#6b6b76">You got this email because of your HackathonFinder account. If it wasn’t you, you can ignore it.</p></div></body></html>`;
 }
 
 /**

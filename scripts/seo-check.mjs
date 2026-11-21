@@ -76,7 +76,7 @@ async function main() {
   bing ? pass('Bing verification present') : optional('Bing verification present', 'not set — optional');
 
   // 2. Crawler entry points.
-  for (const path of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/manifest.webmanifest', '/apple-icon']) {
+  for (const path of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/manifest.webmanifest', '/apple-icon.png', '/brand/icon-512.png']) {
     const r = await get(path);
     r.res.status === 200 ? pass(`${path} returns 200`) : fail(`${path} returns 200`, `got ${r.res.status}`);
   }
