@@ -1,18 +1,23 @@
 /**
- * Analytics consent, wired to Google Consent Mode v2.
+ * Analytics consent, wired to Google Consent Mode v2 and PostHog's opt-in/opt-out.
  *
- * The choice lives in localStorage ("granted" or "denied") and is read twice: by the inline
- * loader in components/analytics/GoogleTagManager.tsx (before GTM starts) and by the banner.
- * Keep CONSENT_KEY in sync with the literal in that loader — it runs before any module loads.
+ * The choice lives in localStorage ("granted" or "denied") and is read by the inline loader in
+ * components/analytics/GoogleTagManager.tsx (before GTM starts), by lib/posthog.ts on client
+ * startup, and by the banner. Keep CONSENT_KEY in sync with the literal in the GTM loader — it
+ * runs before any module loads.
  *
  * GTM is only injected after "granted". Until then the page defines the data layer and sends
- * `consent default: denied`, so no Google script or cookie exists. Declining later wipes the
- * Google Analytics cookies as well.
+ * `consent default: denied`, so no Google script or cookie exists. PostHog starts opted out with
+ * no stored data. Declining later wipes Google Analytics cookies and PostHog storage as well.
  */
 
-import { isAdminPath } from './analytics';
+import { disablePostHog, enablePostHog } from './posthog';
+import { browserOptedOut as optedOut, CONSENT_KEY as STORAGE_KEY, isAdminPath } from './visitor';
 
-export const CONSENT_KEY = 'hf_consent';
+// Re-exported for existing callers; the literal also lives in the GTM head loader and
+// lib/posthog.ts reads it through this shared module.
+export const CONSENT_KEY = STORAGE_KEY;
+export const browserOptedOut = optedOut;
 
 /** Window event used by the footer's "Cookie settings" button to reopen the banner. */
 export const CONSENT_EVENT = 'hf:consent-open';
@@ -24,19 +29,6 @@ declare global {
     /** Defined by the head loader: injects gtm.js once. Returns false when it was already loaded. */
     __hfLoadGtm?: () => boolean;
   }
-}
-
-/** True when the browser asks not to be tracked (Do Not Track or Global Privacy Control). */
-export function browserOptedOut(): boolean {
-  const nav = navigator as Navigator & { globalPrivacyControl?: boolean; msDoNotTrack?: string };
-  const win = window as Window & { doNotTrack?: string };
-  return (
-    nav.globalPrivacyControl === true ||
-    nav.doNotTrack === '1' ||
-    nav.doNotTrack === 'yes' ||
-    win.doNotTrack === '1' ||
-    nav.msDoNotTrack === '1'
-  );
 }
 
 /** The stored choice, or null when the visitor has not answered yet. */
@@ -79,7 +71,7 @@ export function clearAnalyticsCookies(): void {
   }
 }
 
-/** Save and apply a choice. Returns true when this call is what loaded GTM. */
+/** Save and apply a choice to GTM and PostHog. Returns true when this call is what loaded GTM. */
 export function applyConsent(choice: ConsentChoice): boolean {
   try {
     window.localStorage.setItem(CONSENT_KEY, choice);
@@ -87,7 +79,11 @@ export function applyConsent(choice: ConsentChoice): boolean {
     // Private mode with storage disabled: the choice lasts this page view only.
   }
   window.gtag?.('consent', 'update', signals(choice));
-  if (choice === 'granted') return window.__hfLoadGtm?.() ?? false;
+  if (choice === 'granted') {
+    enablePostHog();
+    return window.__hfLoadGtm?.() ?? false;
+  }
+  disablePostHog();
   clearAnalyticsCookies();
   return false;
 }

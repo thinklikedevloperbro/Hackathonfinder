@@ -117,3 +117,50 @@ Google Analytics, its `_ga` / `_ga_*` cookies, the consent banner, and that it i
 Not Track or Global Privacy Control visitors. Update that text if you add more Google products
 (Ads, Signals) to the container — and revisit `src/lib/consent.ts`, where advertising storage is
 kept denied on purpose.
+
+# PostHog
+
+PostHog runs alongside GTM on the public site. It uses the same consent choice (`hf_consent`):
+no events and no PostHog cookie/localStorage until the visitor accepts, and declining wipes the
+PostHog storage as well. Session replay is disabled; autocapture covers clicks and page views.
+
+| Where | What it does |
+| --- | --- |
+| `src/instrumentation-client.ts` | Next.js 15.3+ client instrumentation: initialises PostHog before React hydrates. |
+| `src/lib/posthog.ts` | Config, consent opt-in/out, `$pageview`, custom events, identity, storage cleanup. |
+| `src/components/analytics/PostHog.tsx` | One `$pageview` per App Router route; identifies signed-in visitors by account id (never email). Mounted once in `Providers.tsx`. |
+| `src/lib/analytics.ts` | `track(event, params)` now forwards custom events to both GTM and PostHog (`page_view` stays a single `$pageview`). |
+| `src/lib/consent.ts` | Applies the choice to GTM and PostHog together. |
+| `src/lib/visitor.ts` | Shared "not on /admin, not for DNT/GPC" rules. |
+
+## Environment
+
+Set in the repo-root `.env` (local), in Vercel → Settings → Environment Variables (all
+environments), and documented in `.env.example`:
+
+```sh
+NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=phc_uYXpsAbqAtE2NCc8FeGyJvniPYyU8HKAdTH8uTva8fHb
+NEXT_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
+```
+
+Both are public values consumed by the browser SDK; without the token the module is a no-op.
+Changing either one requires a rebuild/redeploy because `NEXT_PUBLIC_*` values are inlined at
+build time. `.env.vercel` is a local copy of the production values, not the source of truth for
+the Vercel dashboard.
+
+## Verify
+
+1. `pnpm dev`, open the site, and check that no request to `us.i.posthog.com` is made and no
+   `ph_*` cookie / localStorage key exists before accepting the banner.
+2. Click **Accept analytics**. A request to `https://us.i.posthog.com/i/v0/e/` should appear and
+   PostHog → Activity should show `$pageview` (plus `$autocapture` events when you click around).
+3. Navigate between pages: one new `$pageview` per route. `/admin` and browsers with DNT/GPC send
+   nothing; decline from "Cookie settings" clears PostHog cookies and local storage.
+4. To test again: `localStorage.removeItem('hf_consent')` in the console and reload.
+
+## Server-side events (optional)
+
+This integration captures from the browser only. To capture from API routes or server actions,
+install `posthog-node` and create a client per request with the same token/host, calling
+`await posthog.shutdown()` before the request completes. Do not send email addresses or message
+content as event properties, and update the privacy policy if you start doing so.

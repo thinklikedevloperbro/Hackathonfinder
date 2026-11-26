@@ -52,7 +52,7 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 | Discovery | `GOOGLE_CSE_KEY/CX` or `BRAVE_SEARCH_API_KEY`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ACCOUNT_ID` | Platform and event-site connectors need no keys. Without a search key, web and social search use DuckDuckGo, which often blocks crawlers; without the Instagram token there are no Graph API hashtag posts |
 | Discovery schedule | `SCRAPE_SCHEDULER`, `SCRAPE_CATCHUP` | The website scrapes every six hours (02:00, 08:00, 14:00 and 20:00 IST) on a long-running server; `off` turns that off |
 | Scheduled jobs | `CRON_SECRET` | Jobs only run in development |
-| Analytics | `NEXT_PUBLIC_GTM_ID` | Falls back to the `GTM-KQSD8NWJ` container; see [docs/analytics.md](docs/analytics.md) |
+| Analytics | `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST` | GTM falls back to `GTM-KQSD8NWJ`; PostHog is off without a token. Both only run after consent; see [docs/analytics.md](docs/analytics.md) |
 
 ## Scripts
 

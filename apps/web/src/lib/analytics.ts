@@ -1,13 +1,17 @@
 /**
- * Google Tag Manager (container GTM-KQSD8NWJ) for the public site.
+ * Analytics helpers for the public site.
  *
- * The container is loaded by components/analytics/GoogleTagManager.tsx from app/layout.tsx, so
- * every page gets it exactly once. Route changes in the App Router do not reload the page, so
- * GtmPageViews pushes a `page_view` event into the data layer on each navigation; see
- * docs/analytics.md for the matching GA4 tags in GTM.
+ * Google Tag Manager (container GTM-KQSD8NWJ) is loaded by components/analytics/GoogleTagManager.tsx
+ * from app/layout.tsx, so every page gets it exactly once. Route changes in the App Router do not
+ * reload the page, so GtmPageViews pushes a `page_view` event into the data layer on each navigation;
+ * see docs/analytics.md for the matching GA4 tags in GTM.
  *
- * Nothing is loaded from /admin, or when the browser sends Do Not Track / Global Privacy Control.
+ * PostHog mirrors custom events and pageviews; see lib/posthog.ts. Nothing is loaded from /admin,
+ * or when the browser sends Do Not Track / Global Privacy Control.
  */
+
+import { capturePostHog } from './posthog';
+import { isAdminPath as isAdmin } from './visitor';
 
 const FALLBACK_GTM_ID = 'GTM-KQSD8NWJ';
 
@@ -28,17 +32,20 @@ declare global {
 
 export type AnalyticsValue = string | number | boolean | undefined;
 
-/** True for the admin panel, where the tracker and Google Tag Manager stay off. */
-export const isAdminPath = (path: string) => /^\/admin(\/|$)/.test(path);
+/** True for the admin panel, where all analytics stay off. */
+export const isAdminPath = isAdmin;
 
 /**
- * Push one event into the GTM data layer. Trigger it in GTM with a Custom Event trigger whose
- * name matches `event`, then forward the parameters to GA4.
+ * Push one event into the GTM data layer and send it to PostHog. In GTM, trigger a Custom Event
+ * with the same name and forward the parameters to GA4. `page_view` is handled by the dedicated
+ * `$pageview` call in lib/posthog.ts, so it is not duplicated here.
  *
  *   track('hackathon_saved', { hackathon: h.slug, source: 'card' });
  */
 export function track(event: string, params: Record<string, AnalyticsValue> = {}): void {
-  if (typeof window === 'undefined' || !window.__hfGtm) return;
+  if (typeof window === 'undefined') return;
+  if (event !== 'page_view') capturePostHog(event, params);
+  if (!window.__hfGtm) return;
   const payload: Record<string, unknown> = { event };
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) payload[key] = value;

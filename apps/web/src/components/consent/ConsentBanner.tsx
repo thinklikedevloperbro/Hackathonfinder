@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { applyConsent, CONSENT_EVENT, consentBannerHidden, readConsent, type ConsentChoice } from '@/lib/consent';
 import { pageView } from '@/lib/analytics';
+import { posthogPageView } from '@/lib/posthog';
 
 /**
  * Analytics consent banner. Google Tag Manager is not loaded until the visitor accepts, and
@@ -37,8 +38,10 @@ export default function ConsentBanner() {
   function choose(next: ConsentChoice) {
     setChoice(next);
     setOpen(false);
-    // Accepting for the first time injects GTM; count the page the visitor is on as its first view.
-    if (applyConsent(next)) pageView(window.location.pathname);
+    const gtmStarted = applyConsent(next);
+    // Count the page the visitor is on as its first view in each tool that just started.
+    if (next === 'granted') posthogPageView(window.location.pathname);
+    if (gtmStarted) pageView(window.location.pathname);
   }
 
   if (!open) return null;
@@ -56,7 +59,7 @@ export default function ConsentBanner() {
             Help us improve the station?
           </p>
           <p className="mt-1.5 text-sm leading-6 text-muted">
-            We use Google Analytics to see which pages and hackathons are useful. It sets cookies and shares your visit with Google. You can
+            We use Google Analytics and PostHog to see which pages and hackathons are useful. They set cookies and share your visit with us and our analytics providers. You can
             change this anytime in the footer.{' '}
             <Link href="/privacy" className="font-medium text-ink underline decoration-board decoration-2 underline-offset-2 hover:text-accent">
               Privacy policy
