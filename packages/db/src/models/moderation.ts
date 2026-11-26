@@ -80,14 +80,16 @@ export interface IContentFlag {
   createdAt: Date;
 }
 
-/** One-time tokens for email verification and password reset. Only the hash is stored. */
+/** One-time tokens for email verification (link or 4-digit OTP) and password reset. Only the hash is stored. */
 export interface IAuthToken {
   _id: Types.ObjectId;
-  type: 'verify-email' | 'reset-password';
+  type: 'verify-email' | 'verify-email-otp' | 'reset-password';
   userId: Types.ObjectId;
   tokenHash: string;
   expiresAt: Date;
   usedAt?: Date | null;
+  /** Wrong-code attempts for an OTP; the code is retired after a few tries. */
+  attempts?: number;
   createdAt: Date;
 }
 
@@ -165,11 +167,12 @@ contentFlagSchema.index({ userId: 1, createdAt: -1 });
 
 const authTokenSchema = new Schema<IAuthToken>(
   {
-    type: { type: String, enum: ['verify-email', 'reset-password'], required: true },
+    type: { type: String, enum: ['verify-email', 'verify-email-otp', 'reset-password'], required: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     tokenHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
     usedAt: { type: Date, default: null },
+    attempts: { type: Number, default: 0 },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

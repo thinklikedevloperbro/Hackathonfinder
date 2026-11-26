@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import useSWR from 'swr';
-import { BarChart3, ExternalLink, Flag, Inbox, LayoutDashboard, ListChecks, LogOut, Menu, MessagesSquare, Radar, Settings, Users, X } from 'lucide-react';
+import { BarChart3, ExternalLink, Flag, Inbox, LayoutDashboard, ListChecks, LogOut, Mail, Menu, MessagesSquare, Radar, Settings, Users, X } from 'lucide-react';
 import { BrandMark } from '@/components/BrandMark';
 import { cn } from '@/lib/cn';
 
@@ -36,6 +36,7 @@ const NAV_GROUPS = [
     items: [
       { href: '/admin/users', label: 'Users', icon: Users },
       { href: '/admin/community', label: 'Community', icon: MessagesSquare },
+      { href: '/admin/mail', label: 'Mail', icon: Mail },
       { href: '/admin/reports', label: 'Reports', icon: Flag, badge: 'openReports' as const },
     ],
   },

@@ -1,6 +1,6 @@
 // Shared by the auth pages (server) and their forms (browser).
 
-const AUTH_PAGES = /^\/(login|signup|forgot-password|reset-password)(?:[/?#]|$)/;
+const AUTH_PAGES = /^\/(login|signup|forgot-password|reset-password|verify-email)(?:[/?#]|$)/;
 
 /**
  * Where to go after signing in. Only paths on this site are allowed (no open redirects);
@@ -48,6 +48,8 @@ export function authErrorMessage(code: string | null | undefined): string | null
       return 'Too many sign-in attempts. Wait 15 minutes and try again, or reset your password.';
     case 'AccountBanned':
       return 'This account has been suspended. If you think that’s a mistake, write to us from the email on your account.';
+    case 'EmailNotVerified':
+      return 'Confirm your email with the 4-digit code we sent, then sign in again.';
     case 'OAuthAccountNotLinked':
       return 'This email is already linked to another sign-in method. Sign in the way you did before.';
     case 'AccessDenied':

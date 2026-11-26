@@ -7,7 +7,6 @@ import { signIn } from 'next-auth/react';
 import { ArrowRight, LogIn } from 'lucide-react';
 import { authErrorMessage, withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
-import OAuthButtons from './OAuthButtons';
 import PasswordField from './PasswordField';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,14 +17,15 @@ export default function LoginForm({
   notice,
 }: {
   next: string | null;
-  /** next-auth's ?error= code, e.g. after a failed Google sign-in. */
+  /** next-auth's ?error= code. */
   error?: string | null;
-  notice?: 'deleted' | 'reset' | null;
+  notice?: 'deleted' | 'reset' | 'verified' | null;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [unverified, setUnverified] = useState(false);
   const [error, setError] = useState<string | null>(authErrorMessage(initialError));
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const target = next ?? '/profile';
@@ -42,9 +42,11 @@ export default function LoginForm({
     }
     setBusy(true);
     setError(null);
+    setUnverified(false);
     try {
       const res = await signIn('credentials', { redirect: false, email: email.trim(), password });
       if (!res || res.error) {
+        setUnverified(res?.error === 'EmailNotVerified');
         setError(authErrorMessage(res?.error ?? 'Default'));
         setBusy(false);
         return;
@@ -72,14 +74,19 @@ export default function LoginForm({
           <FormNotice tone="info">Your account is deleted. Thanks for being part of HackathonFinder. You can make a new one any time.</FormNotice>
         )}
         {notice === 'reset' && <FormNotice tone="success">Your password is changed. Sign in with the new one.</FormNotice>}
+        {notice === 'verified' && <FormNotice tone="success">Your email is confirmed. Sign in with your password.</FormNotice>}
         {error && <FormNotice tone="error">{error}</FormNotice>}
+        {unverified && (
+          <FormNotice tone="info">
+            Need a new code?{' '}
+            <Link href={withNext(`/verify-email?email=${encodeURIComponent(email.trim())}`, next)} className="font-semibold underline">
+              Verify your email
+            </Link>
+          </FormNotice>
+        )}
       </div>
 
-      <div className="mt-6">
-        <OAuthButtons callbackUrl={target} />
-      </div>
-
-      <form onSubmit={submit} noValidate className="space-y-5">
+      <form onSubmit={submit} noValidate className="mt-6 space-y-5">
         <div>
           <label htmlFor="login-email" className="label">
             Email

@@ -31,9 +31,11 @@ pnpm dev                  # starts a local MongoDB (data in .data/mongo), sets i
 and index. There is no sample data: listings come from the discovery agents (`pnpm agents:run`) and student
 submissions. Set `MONGODB_URI` in `.env` to use MongoDB Atlas instead.
 
-Emails (verification, password reset, reminders, digest) are printed in the terminal until `RESEND_API_KEY`
-is set, so you can click the links locally. To get the admin dashboard locally, put your email in
-`ADMIN_EMAILS` and sign up with it.
+Accounts are email + password only. Sign-up emails a 4-digit code that must be entered before the first
+sign-in; Google and GitHub sign-in are disabled. Emails (OTP, password reset, reminders, digest and the
+admin Mail page) go through Gmail SMTP when `SMTP_USER`/`SMTP_PASS` are set, otherwise through Resend
+when `RESEND_API_KEY` is set; with neither they print in the terminal. To get the admin dashboard locally,
+put your email in `ADMIN_EMAILS`, sign up and enter the OTP.
 
 ## Environment
 
@@ -43,10 +45,10 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 | Feature | Variables | Without them |
 |---|---|---|
 | Database | `MONGODB_URI` | `pnpm dev` runs a local MongoDB |
-| Sign-in | `NEXTAUTH_URL`, `NEXTAUTH_SECRET` (required in production) | Email and password work locally |
-| Google / GitHub sign-in | `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_ID/SECRET` | Buttons are hidden |
+| Sign-in | `NEXTAUTH_URL`, `NEXTAUTH_SECRET` (required in production) | Email and password work locally; a 4-digit OTP confirms the address |
 | Admins | `ADMIN_EMAILS` | Nobody gets the admin role |
-| Email | `RESEND_API_KEY`, `EMAIL_FROM` | Emails print in the server log |
+| Email (primary) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Falls back to Resend, then to printing emails in the server log |
+| Email (fallback) | `RESEND_API_KEY`, `EMAIL_FROM` | Emails print in the server log when SMTP isn't set |
 | AI | `ANTHROPIC_API_KEY`, `AI_MODEL` | Rule-based extraction and smart search |
 | Images | `CLOUDINARY_*` | Local uploads in development, links to the source for scraped images |
 | Discovery | `GOOGLE_CSE_KEY/CX` or `BRAVE_SEARCH_API_KEY`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ACCOUNT_ID` | Platform and event-site connectors need no keys. Without a search key, web and social search use DuckDuckGo, which often blocks crawlers; without the Instagram token there are no Graph API hashtag posts |
@@ -88,8 +90,8 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 
 1. Host env: everything in `.env.example`, with `NEXTAUTH_URL=https://www.hackathonfinder.in`, a fresh
    `NEXTAUTH_SECRET`, `CRON_SECRET`, and `ADMIN_EMAILS` (admins are only granted once their email is verified).
-2. Google OAuth redirect URI `https://www.hackathonfinder.in/api/auth/callback/google`; GitHub callback
-   `https://www.hackathonfinder.in/api/auth/callback/github`. Resend: verify the `hackathonfinder.in` domain.
+2. Gmail: enable 2-Step Verification, create an app password, and set `SMTP_USER`/`SMTP_PASS` plus a
+   matching `SMTP_FROM`. Google's SMTP limit is about 500 recipients a day, so send admin mail in batches.
 3. `pnpm db:setup` once against the production database.
 4. Search: add the site in Google Search Console and Bing Webmaster Tools (put their codes in
    `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION`) and submit `https://www.hackathonfinder.in/sitemap.xml`.

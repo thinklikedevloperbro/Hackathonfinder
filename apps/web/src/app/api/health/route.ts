@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDb, Hackathon, isDbConfigured, User } from '@hackathonfinder/db';
 import { isAiEnabled } from '@hackathonfinder/ai';
-import { enabledProviders } from '@/server/auth';
+import { mailConfigured } from '@/server/email';
 import { storageMode } from '@/server/storage';
 
 // Always run live: the build machine has no database, so a prerendered copy would
@@ -31,8 +31,8 @@ export async function GET() {
     db,
     counts,
     ai: isAiEnabled(),
-    email: Boolean(process.env.RESEND_API_KEY),
+    email: mailConfigured(),
     storage: storageMode(),
-    signIn: { email: true, ...enabledProviders() },
+    signIn: { email: true },
   });
 }

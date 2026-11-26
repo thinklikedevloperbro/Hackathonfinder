@@ -182,9 +182,9 @@ async function main() {
     const claimSession = await claim.signIn(ADMIN_CLAIM, PASSWORD);
     const claimAdmin = await claim.req('/api/admin/users');
     check(
-      'signing up with an ADMIN_EMAILS address does not make you admin before the email is verified',
-      reg.status === 200 && claimed?.role === 'student' && claimSession.user?.role === 'student' && claimAdmin.status === 403,
-      `register ${reg.status}, stored ${claimed?.role}, session ${claimSession.user?.role}, admin API ${claimAdmin.status}`
+      'signing up with an ADMIN_EMAILS address cannot sign in or claim admin before the 4-digit OTP',
+      reg.status === 200 && claimed?.role === 'student' && !claimSession.user && claimAdmin.status === 403,
+      `register ${reg.status}, stored ${claimed?.role}, session ${claimSession.user?.role ?? 'none'}, admin API ${claimAdmin.status}`
     );
 
     // ── Password guessing is limited ────────────────────────────────────────
@@ -258,11 +258,11 @@ async function main() {
     check('blocked words were logged for admins', flags >= 3, `${flags} flags`);
 
     // ── Admin ───────────────────────────────────────────────────────────────
-    for (const p of ['/admin', '/admin/analytics', '/admin/hackathons', '/admin/scraper', '/admin/review', '/admin/users', '/admin/community', '/admin/reports', '/admin/settings']) {
+    for (const p of ['/admin', '/admin/analytics', '/admin/hackathons', '/admin/scraper', '/admin/review', '/admin/users', '/admin/community', '/admin/mail', '/admin/reports', '/admin/settings']) {
       const r = await X.req(p);
       check(`admin page ${p} loads`, r.status === 200, `HTTP ${r.status}`);
     }
-    for (const p of ['/api/admin/dashboard', '/api/admin/analytics', '/api/admin/listings', '/api/admin/users', '/api/admin/scrape', '/api/admin/scrape/sources', '/api/admin/community', '/api/admin/settings']) {
+    for (const p of ['/api/admin/dashboard', '/api/admin/analytics', '/api/admin/listings', '/api/admin/users', '/api/admin/scrape', '/api/admin/scrape/sources', '/api/admin/community', '/api/admin/mail', '/api/admin/settings']) {
       const r = await X.req(p);
       check(`admin API ${p}`, r.status === 200, `HTTP ${r.status}`);
     }

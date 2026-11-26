@@ -305,7 +305,7 @@ strong{color:var(--text);font-weight:600}
       <tr><td>/notifications</td><td>(site)/notifications/page.tsx</td><td>Notification centre</td></tr>
       <tr><td>/calendar</td><td>(site)/calendar/page.tsx</td><td>Calendar view of upcoming hackathons</td></tr>
       <tr><td>/blog/[slug]</td><td>(site)/blog/[slug]/page.tsx</td><td>Guide/blog post with schema.org BlogPosting + FAQPage</td></tr>
-      <tr><td>/login, /signup</td><td>(site)/login/page.tsx</td><td>Auth pages — email/password + Google/GitHub OAuth buttons</td></tr>
+      <tr><td>/login, /signup, /verify-email</td><td>(site)/login/page.tsx</td><td>Auth pages — email/password with a 4-digit OTP; no OAuth</td></tr>
       <tr><td>/u/[handle]</td><td>(site)/u/[handle]/page.tsx</td><td>Public student profile — badges, record, activity heatmap</td></tr>
       <tr><td>/admin/*</td><td>admin/(panel)/</td><td>Admin dashboard — listings, review queue, scraper, users, analytics, reports</td></tr>
     </tbody>
@@ -327,7 +327,7 @@ strong{color:var(--text);font-weight:600}
     </div>
     <div class="card" style="--c:var(--sec)">
       <div class="card-title">auth/</div>
-      <div class="card-desc">LoginForm, SignupForm, OAuthButtons (Google/GitHub), ForgotPasswordForm, ResetPasswordForm, AccountMenu, AuthShell, PasswordField, SignInPrompt</div>
+      <div class="card-desc">LoginForm, SignupForm (OTP step), VerifyOtpForm, ForgotPasswordForm, ResetPasswordForm, AccountMenu, AuthShell, PasswordField, SignInPrompt</div>
       <span class="card-path">components/auth/</span>
     </div>
     <div class="card" style="--c:var(--be)">
@@ -444,8 +444,9 @@ export const POST = route(async ({ req }) => {
   <table class="tbl">
     <thead><tr><th>Route</th><th>Method</th><th>What it does</th><th>Rate limit</th></tr></thead>
     <tbody>
-      <tr><td>/api/auth/[...nextauth]</td><td>GET/POST</td><td>NextAuth handler — credentials, Google, GitHub sign-in/out, session</td><td>NextAuth built-in</td></tr>
-      <tr><td>/api/auth/register</td><td>POST</td><td>Create email+password account, send verification email, return handle</td><td>5/hour</td></tr>
+      <tr><td>/api/auth/[...nextauth]</td><td>GET/POST</td><td>NextAuth handler — email/password sign-in/out, session</td><td>NextAuth built-in</td></tr>
+      <tr><td>/api/auth/register</td><td>POST</td><td>Create email+password account, email a 4-digit OTP, return handle</td><td>5/hour</td></tr>
+      <tr><td>/api/auth/otp/send, /api/auth/otp/verify</td><td>POST</td><td>Resend and check the 4-digit code before the first sign-in</td><td>8/hour, 20/15m</td></tr>
       <tr><td>/api/auth/verify</td><td>GET</td><td>Verify email via token from email link, promote to admin if in ADMIN_EMAILS</td><td>—</td></tr>
       <tr><td>/api/auth/forgot</td><td>POST</td><td>Send password reset email (token stored in AuthToken collection)</td><td>5/hour</td></tr>
       <tr><td>/api/auth/reset</td><td>POST</td><td>Consume reset token, hash new password, set passwordChangedAt (ends old sessions)</td><td>10/hour</td></tr>

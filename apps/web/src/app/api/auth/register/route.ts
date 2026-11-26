@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { User } from '@hackathonfinder/db';
 import { badRequest, conflict, readBody, route } from '@/server/api';
-import { sendVerificationEmail } from '@/server/accountEmails';
+import { issueOtp } from '@/server/otp';
 import { hashPassword, passwordProblem, uniqueHandle } from '@/server/users';
 
 const Body = z.object({
@@ -10,7 +10,7 @@ const Body = z.object({
   password: z.string().min(1, 'Choose a password.'),
 });
 
-/** Creates an email-and-password account. The client signs in right after. */
+/** Creates an email-and-password account and emails a 4-digit code. Verification happens before sign-in. */
 export const POST = route(
   async ({ req }) => {
     const body = await readBody(req, Body);
@@ -27,8 +27,9 @@ export const POST = route(
       // Always a student: an ADMIN_EMAILS address is promoted only after the email is confirmed.
       role: 'student',
     });
-    await sendVerificationEmail(user);
-    return { ok: true, handle: user.handle };
+    const sent = await issueOtp(body.email);
+    if (sent !== 'sent') console.error('[register] Could not email the verification code:', sent);
+    return { ok: true, handle: user.handle, requiresVerification: true, email: body.email, mailSent: sent === 'sent' };
   },
   { auth: 'none', rate: { limit: 5, windowMs: 60 * 60 * 1000, key: 'register' } }
 );

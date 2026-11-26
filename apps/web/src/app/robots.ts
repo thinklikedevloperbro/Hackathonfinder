@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 import { abs } from '@/lib/seo';
 
 // Signed-in and utility pages: nothing there for search results.
-const PRIVATE = ['/admin', '/api/', '/go/', '/settings', '/messages', '/notifications', '/saved', '/profile', '/login', '/signup', '/forgot-password', '/reset-password'];
+const PRIVATE = ['/admin', '/api/', '/go/', '/settings', '/messages', '/notifications', '/saved', '/profile', '/login', '/signup', '/forgot-password', '/reset-password', '/verify-email'];
 
 // AI search and answer engines are welcome: being cited by ChatGPT, Perplexity, Claude,
 // Gemini and Copilot sends students here. Listed by name so the choice is explicit.

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import AdminLogin from '@/components/admin/AdminLogin';
 import { currentAdmin, safeAdminNext } from '@/server/admin';
-import { enabledProviders, getSessionUser } from '@/server/auth';
+import { getSessionUser } from '@/server/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,12 +18,6 @@ export default async function AdminLoginPage(props: { searchParams: Promise<Sear
   const user = await getSessionUser();
   if (user && (await currentAdmin())) redirect(next);
   return (
-    <AdminLogin
-      next={next}
-      denied={Boolean(user)}
-      autoSignOut={Boolean(user) && one(searchParams.via) === 'oauth'}
-      providers={enabledProviders()}
-      error={one(searchParams.error)}
-    />
+    <AdminLogin next={next} denied={Boolean(user)} error={one(searchParams.error)} />
   );
 }

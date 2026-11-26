@@ -20,7 +20,7 @@ export const termsHtml = `
 <p>Always confirm details on the official page before you register, pay or travel. We are not responsible for any event, its organizer, its prizes or its conduct.</p>
 
 <h2>3. Your account</h2>
-<p>You can browse without an account. To save hackathons across devices, use Team Finder, chat, post in the community or share a win, you need one. You can sign up with an email and password, or sign in with Google or GitHub.</p>
+<p>You can browse without an account. To save hackathons across devices, use Team Finder, chat, post in the community or share a win, you need one. Accounts use an email and password only: we email you a 4-digit code to confirm the address before you can sign in. Google and GitHub sign-in aren’t offered.</p>
 <p>Keep your password private and the details on your profile accurate. You are responsible for what happens under your account. You can delete your account at any time from Settings.</p>
 
 <h2>4. What you post</h2>
@@ -79,7 +79,7 @@ export const privacyHtml = `
 
 <h2>3. If you create an account</h2>
 <ul>
-<li><strong>Sign-in details:</strong> your name and email. If you use a password, we store only a secure hash of it, never the password itself. If you sign in with Google or GitHub, we receive your name, email and profile picture from them.</li>
+<li><strong>Sign-in details:</strong> your name, email and a secure hash of your password — never the password itself. We email a 4-digit code to confirm your address, store only a hash of it, and keep it for ten minutes.</li>
 <li><strong>Your profile:</strong> your handle, profile photo, college, city, bio, skills, LinkedIn and GitHub links, whether you are looking for a team, and your hackathon record (events, projects and results).</li>
 <li><strong>Your activity:</strong> hackathons you save or track, cities you follow, notifications, and your email preferences.</li>
 <li><strong>What you post:</strong> community discussions and replies, team posts, team requests and invites, win stories, and messages in private chats.</li>
@@ -88,9 +88,10 @@ export const privacyHtml = `
 
 <h2>4. Event submissions, reports and emails</h2>
 <p>When you submit an event, we store the details, links and any poster you upload, and your email if you give it, so we can follow up. Submissions become public listings once reviewed. When you report a listing, we store the report. If you subscribe to the weekly digest, we store your email to send it.</p>
+<p>Our team can also send product updates from an admin mail page, for example a welcome note when you join or a reminder about upcoming hackathons. Each one comes from our own mailbox; reply to any of them to ask us to stop.</p>
 
 <h2>5. How we use your information</h2>
-<p>To show listings, distances and times that fit you; to run your account, Team Finder, chats and the community; to send the emails you asked for, such as email confirmation, password reset, deadline reminders and the weekly digest; to review submissions and reports; to keep the site safe and block abuse; and to understand which parts of the site are useful so we can improve them.</p>
+<p>To show listings, distances and times that fit you; to run your account, Team Finder, chats and the community; to send the emails you asked for, such as the 4-digit confirmation code, password reset, deadline reminders and the weekly digest; to send occasional product updates from our team; to review submissions and reports; to keep the site safe and block abuse; and to understand which parts of the site are useful so we can improve them.</p>
 
 <h2>6. Services that help us run the site</h2>
 <p>We share data only with providers that run parts of the site for us, and only what each one needs:</p>
@@ -98,9 +99,9 @@ export const privacyHtml = `
 <li><strong>Vercel</strong> hosts the website and tells us your approximate location, which we use for analytics and to show amounts in your country’s currency (the country is sent back to your browser for that and is not stored). Its Speed Insights measures how fast pages load for visitors (the page address, load timings and device type, with no cookies), and is not used when your browser sends Do Not Track or Global Privacy Control.</li>
 <li><strong>MongoDB Atlas</strong> stores our database.</li>
 <li><strong>Cloudinary</strong> stores profile photos, uploaded posters and event banners.</li>
-<li><strong>Resend</strong> sends our emails.</li>
+<li><strong>Gmail SMTP</strong> sends our emails from our own mailbox; <strong>Resend</strong> is a fallback when SMTP isn’t configured.</li>
 <li><strong>Anthropic</strong> (Claude) reads the text you type into the search box, and the links, text and posters of submitted events, to turn them into filters and listings.</li>
-<li><strong>Google</strong> and <strong>GitHub</strong> handle sign-in if you choose them. Google also provides Google Tag Manager and Google Analytics, which measure how the site is used (section 1); neither is loaded when your browser sends Do Not Track or Global Privacy Control.</li>
+<li><strong>Google</strong> provides Google Tag Manager and Google Analytics, which measure how the site is used (section 1); neither is loaded when your browser sends Do Not Track or Global Privacy Control. Google and GitHub are not used for sign-in.</li>
 <li><strong>PostHog</strong> provides product analytics (section 1). It only starts after you accept analytics and is off for Do Not Track and Global Privacy Control visitors.</li>
 <li><strong>OpenStreetMap</strong> shows the venue map on in-person events. Loading the map sends your browser’s request to OpenStreetMap.</li>
 <li><strong>Frankfurter</strong> supplies the European Central Bank’s exchange rates. Our server fetches them; nothing about you is sent.</li>

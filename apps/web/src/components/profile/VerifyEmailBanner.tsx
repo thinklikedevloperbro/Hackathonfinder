@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { CheckCircle2, MailWarning, X } from 'lucide-react';
 import { ApiClientError, apiFetch } from '@/lib/apiClient';
 
@@ -42,7 +43,7 @@ export default function VerifyEmailBanner({
     setBusy(true);
     setError(null);
     try {
-      await apiFetch('/api/auth/verify', { method: 'POST' });
+      await apiFetch('/api/auth/otp/send', { body: { email } });
       setSent(true);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Couldn’t send it. Try again in a minute.');
@@ -57,23 +58,28 @@ export default function VerifyEmailBanner({
       <p className="flex-1" aria-live="polite">
         {sent ? (
           <>
-            <strong>Sent.</strong> Check your inbox at {email} (and spam). The link works for 3 days.
+            <strong>Sent.</strong> Check your inbox at {email} (and spam) for the 4-digit code. It works for 10 minutes.
           </>
         ) : linkResult === 'expired' ? (
           <>
-            <strong>That link has expired or was already used.</strong> Send yourself a new one to confirm {email}.
+            <strong>That link has expired or was already used.</strong> Enter a 4-digit code instead to confirm {email}.
           </>
         ) : (
           <>
-            <strong>Confirm your email</strong> so we can send deadline reminders and team requests to {email}.
+            <strong>Confirm your email</strong> with the 4-digit code we’ll send to {email}, so we can send deadline reminders and team requests.
           </>
         )}
         {error && <span className="mt-1 block font-medium">{error}</span>}
       </p>
       {!sent && (
-        <button type="button" onClick={() => void resend()} disabled={busy} className="btn-secondary shrink-0 px-4 py-2 text-sm">
-          {busy ? 'Sending…' : 'Resend the link'}
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <button type="button" onClick={() => void resend()} disabled={busy} className="btn-secondary px-4 py-2 text-sm">
+            {busy ? 'Sending…' : 'Email me a code'}
+          </button>
+          <Link href={`/verify-email?email=${encodeURIComponent(email)}`} className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+            Enter a code
+          </Link>
+        </div>
       )}
     </div>
   );

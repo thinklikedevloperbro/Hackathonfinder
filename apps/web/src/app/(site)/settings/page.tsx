@@ -12,23 +12,19 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function SettingsPage(
-  props: { searchParams: Promise<Record<string, string | string[] | undefined>> }
-) {
-  const searchParams = await props.searchParams;
+export default async function SettingsPage() {
   const user = await getSessionUser();
-  const connected = Array.isArray(searchParams.connected) ? searchParams.connected[0] : searchParams.connected;
   return (
     <section className="bg-surface py-8 sm:py-12">
       <div className="container-page max-w-3xl">
         {user ? (
-          <SettingsView connected={connected === 'google' || connected === 'github' ? connected : null} />
+          <SettingsView />
         ) : (
           <SignInPrompt
             next="/settings"
             icon={Settings}
             title="Account settings"
-            text="Sign in to change your password, connect Google or GitHub, and choose which emails you get."
+            text="Sign in to change your password, confirm your email and choose which emails you get."
           />
         )}
       </div>

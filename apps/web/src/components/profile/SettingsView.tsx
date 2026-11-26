@@ -6,7 +6,6 @@ import { signIn, signOut } from 'next-auth/react';
 import { Bell, Check, Eye, KeyRound, Link2, LogOut, Mail, Pencil, Trash2, type LucideIcon } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import PasswordField from '@/components/auth/PasswordField';
-import { ProviderIcon, providerLabel, useOAuthProviders } from '@/components/auth/OAuthButtons';
 import { passwordStrength } from '@/components/auth/authUtils';
 import { ApiClientError, apiFetch } from '@/lib/apiClient';
 import { useMe, type Me } from '@/lib/useMe';
@@ -16,8 +15,6 @@ import VerifyEmailBanner from './VerifyEmailBanner';
 type Prefs = { reminders: boolean; digest: boolean; teamEmails: boolean };
 // GET /api/me also returns email preferences (server/me.ts).
 type MeWithPrefs = Me & { prefs?: Prefs };
-
-const OAUTH = ['google', 'github'];
 
 function Section({ id, title, icon: Icon, children, tone }: { id: string; title: string; icon: LucideIcon; children: React.ReactNode; tone?: 'danger' }) {
   return (
@@ -51,7 +48,7 @@ function PasswordSection({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
 
   if (!me.email) {
-    return <p className="text-sm text-ink/70">Your account has no email address, so you sign in with Google or GitHub only.</p>;
+    return <p className="text-sm text-ink/70">Your account has no email address, so you can’t set a password yet.</p>;
   }
 
   const submit = async (e: React.FormEvent) => {
@@ -90,7 +87,7 @@ function PasswordSection({ me, onChanged }: { me: Me; onChanged: () => void }) {
       <p className="text-sm text-ink/70">
         {me.hasPassword
           ? 'Use at least 8 characters with a letter and a number. Longer is stronger.'
-          : 'You sign in with Google or GitHub. Set a password to sign in with your email as well.'}
+          : 'Set a password to sign in with your email.'}
       </p>
       {me.hasPassword && (
         <PasswordField
@@ -121,58 +118,24 @@ function PasswordSection({ me, onChanged }: { me: Me; onChanged: () => void }) {
 }
 
 function SignInMethods({ me }: { me: Me }) {
-  const enabled = useOAuthProviders();
-  const [busy, setBusy] = useState<string | null>(null);
-  const rows = [
-    { id: 'credentials', label: 'Email and password', on: me.hasPassword, available: Boolean(me.email) },
-    ...OAUTH.map((id) => ({ id, label: providerLabel(id), on: me.providers.includes(id), available: Boolean(enabled?.some((p) => p.id === id)) })),
-  ];
-
   return (
-    <div>
-      <ul className="divide-y divide-ink/10">
-        {rows.map((row) => (
-          <li key={row.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-            <span className="flex items-center gap-3 text-sm font-semibold text-ink">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-ink/5 text-ink/80">
-                {row.id === 'credentials' ? <Mail className="h-4 w-4" aria-hidden="true" /> : <ProviderIcon id={row.id} />}
-              </span>
-              {row.label}
-            </span>
-            {row.on ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-accent/10 px-2.5 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                {row.id === 'credentials' ? 'On' : 'Connected'}
-              </span>
-            ) : row.id === 'credentials' ? (
-              <a href="#password" className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">
-                Set a password
-              </a>
-            ) : row.available ? (
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => {
-                  setBusy(row.id);
-                  void signIn(row.id, { callbackUrl: `/settings?connected=${row.id}` });
-                }}
-                className="btn-secondary px-3 py-1.5 text-xs"
-              >
-                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {busy === row.id ? 'Opening…' : `Connect ${row.label}`}
-              </button>
-            ) : (
-              <span className="text-xs text-ink/60">Not available yet</span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {me.email && enabled?.length ? (
-        <p className="mt-4 text-xs leading-5 text-ink/60">
-          Connect the Google or GitHub account that uses <strong className="text-ink">{me.email}</strong>. One with a different email
-          makes a separate HackathonFinder account.
-        </p>
-      ) : null}
+    <div className="flex items-center justify-between gap-3 py-1">
+      <span className="flex items-center gap-3 text-sm font-semibold text-ink">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-ink/5 text-ink/80">
+          <Mail className="h-4 w-4" aria-hidden="true" />
+        </span>
+        Email and password
+      </span>
+      {me.hasPassword ? (
+        <span className="inline-flex items-center gap-1 rounded-md bg-accent/10 px-2.5 py-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
+          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          On
+        </span>
+      ) : (
+        <a href="#password" className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">
+          Set a password
+        </a>
+      )}
     </div>
   );
 }
@@ -298,7 +261,7 @@ function DeleteAccount() {
 }
 
 /** Account settings for the signed-in student. */
-export default function SettingsView({ connected }: { connected?: string | null }) {
+export default function SettingsView() {
   const { me, ready, refresh } = useMe();
 
   if (!ready || !me) {
@@ -317,10 +280,6 @@ export default function SettingsView({ connected }: { connected?: string | null 
         <h1 className="text-2xl sm:text-3xl">Settings</h1>
         <p className="mt-2 text-sm text-ink/70">Your account, sign-in and emails.</p>
       </div>
-
-      {connected && me.providers.includes(connected) && (
-        <Status tone="ok">{providerLabel(connected)} is connected. You can sign in with it from now on.</Status>
-      )}
 
       <Section id="settings-profile" title="Profile" icon={Pencil}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

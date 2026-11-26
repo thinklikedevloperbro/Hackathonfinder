@@ -4,12 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
-import { UserPlus } from 'lucide-react';
+import { MailCheck, UserPlus } from 'lucide-react';
 import { ApiClientError, apiFetch } from '@/lib/apiClient';
 import { cn } from '@/lib/cn';
-import { passwordStrength, withNext } from './authUtils';
+import { authErrorMessage, passwordStrength, withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
-import OAuthButtons from './OAuthButtons';
 import PasswordField from './PasswordField';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,15 +21,22 @@ export default function SignupForm({ next }: { next: string | null }) {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [error, setError] = useState<React.ReactNode>(null);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<'details' | 'code'>('details');
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [done, setDone] = useState('');
+  const [mailSent, setMailSent] = useState(true);
+  const [resending, setResending] = useState(false);
   // After sign-up: onboarding first, then back to where they came from.
   const welcome = withNext('/profile?welcome=1', next);
 
   const set = (key: Field, value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const email = form.email.trim().toLowerCase();
 
   const validate = () => {
     const found: Partial<Record<Field, string>> = {};
     if (form.name.trim().length < 2) found.name = 'Add your name.';
-    if (!EMAIL.test(form.email.trim())) found.email = 'Add a valid email.';
+    if (!EMAIL.test(email)) found.email = 'Add a valid email.';
     if (passwordStrength(form.password).score === 0) found.password = 'Use at least 8 characters, with a letter and a number.';
     return found;
   };
@@ -46,11 +52,14 @@ export default function SignupForm({ next }: { next: string | null }) {
     }
     setBusy(true);
     setError(null);
-    const email = form.email.trim().toLowerCase();
     try {
-      await apiFetch('/api/auth/register', { body: { name: form.name.trim(), email, password: form.password } });
+      const result = await apiFetch<{ mailSent?: boolean }>('/api/auth/register', {
+        body: { name: form.name.trim(), email, password: form.password },
+      });
+      setMailSent(result?.mailSent !== false);
+      setDone('');
+      setStage('code');
     } catch (err) {
-      setBusy(false);
       if (err instanceof ApiClientError) {
         if (err.status === 409) {
           setError(
@@ -67,15 +76,56 @@ export default function SignupForm({ next }: { next: string | null }) {
         setError(err.message);
       } else setError('Something went wrong. Please try again.');
       return;
+    } finally {
+      setBusy(false);
     }
-    const res = await signIn('credentials', { redirect: false, email, password: form.password });
-    if (!res || res.error) {
-      // The account exists; signing in separately still works.
-      router.replace(withNext('/login', welcome));
+  };
+
+  const verify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(code)) {
+      setCodeError('Enter the 4 digits from your email.');
       return;
     }
-    router.replace(welcome);
-    router.refresh();
+    setBusy(true);
+    setError(null);
+    setCodeError('');
+    setDone('');
+    try {
+      await apiFetch('/api/auth/otp/verify', { body: { email, code } });
+      // The account is confirmed; now sign in with the password kept from step one.
+      const res = await signIn('credentials', { redirect: false, email, password: form.password });
+      if (!res || res.error) {
+        setError(authErrorMessage(res?.error ?? 'Default'));
+        return;
+      }
+      router.replace(welcome);
+      router.refresh();
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setCodeError(err.fields?.code ?? err.message);
+        setError(err.message);
+      } else setError('Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    setResending(true);
+    setError(null);
+    setCodeError('');
+    setDone('');
+    try {
+      await apiFetch('/api/auth/otp/send', { body: { email } });
+      setMailSent(true);
+      setCode('');
+      setDone('A new code is on its way.');
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Couldn’t send another code. Please try again.');
+    } finally {
+      setResending(false);
+    }
   };
 
   const fieldProps = (key: Field) => ({
@@ -88,6 +138,71 @@ export default function SignupForm({ next }: { next: string | null }) {
         {errors[key]}
       </p>
     );
+
+  if (stage === 'code') {
+    return (
+      <div>
+        <h2 className="font-sans text-2xl font-bold normal-case tracking-normal">Check your email</h2>
+        <p className="mt-1 text-sm text-ink/70">
+          We sent a 4-digit code to <strong className="text-ink">{email}</strong>. It works for 10 minutes.
+        </p>
+
+        <div className="mt-6 space-y-4">
+          {error && <FormNotice tone="error">{error}</FormNotice>}
+          {!mailSent && <FormNotice tone="error">We couldn’t deliver the email. Check the address, then resend the code.</FormNotice>}
+          {done && <FormNotice tone="success">{done}</FormNotice>}
+        </div>
+
+        <form onSubmit={verify} noValidate className="mt-6 space-y-5">
+          <div>
+            <label htmlFor="signup-code" className="label">
+              4-digit verification code
+            </label>
+            <input
+              id="signup-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              maxLength={4}
+              placeholder="0000"
+              className={cn('input tracking-[0.5em]', codeError && 'border-brand-500')}
+              aria-invalid={Boolean(codeError) || undefined}
+              aria-describedby={codeError ? 'signup-code-error' : undefined}
+            />
+            {codeError && (
+              <p id="signup-code-error" className="mt-1 text-xs font-medium text-brand-700 dark:text-brand-300">
+                {codeError}
+              </p>
+            )}
+          </div>
+          <button type="submit" className="btn-primary w-full" disabled={busy}>
+            <MailCheck className="h-4 w-4" aria-hidden="true" />
+            {busy ? 'Verifying…' : 'Verify and continue'}
+          </button>
+        </form>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <button type="button" onClick={() => void resend()} disabled={resending || busy} className="font-semibold text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300">
+            {resending ? 'Sending…' : 'Resend code'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStage('details');
+              setCode('');
+              setCodeError('');
+              setDone('');
+            }}
+            className="text-ink/60 underline hover:text-ink"
+          >
+            Use a different email
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -105,11 +220,7 @@ export default function SignupForm({ next }: { next: string | null }) {
         </div>
       )}
 
-      <div className="mt-6">
-        <OAuthButtons callbackUrl={welcome} verb="Sign up" />
-      </div>
-
-      <form onSubmit={submit} noValidate className="space-y-5">
+      <form onSubmit={submit} noValidate className="mt-6 space-y-5">
         <div>
           <label htmlFor="signup-name" className="label">
             Your name
@@ -143,7 +254,7 @@ export default function SignupForm({ next }: { next: string | null }) {
             {...fieldProps('email')}
           />
           {fieldError('email')}
-          {!errors.email && <p className="mt-1 text-xs text-ink/60">We’ll send deadline reminders and team requests here. No spam.</p>}
+          {!errors.email && <p className="mt-1 text-xs text-ink/60">We’ll email you a 4-digit code to confirm it. No spam.</p>}
         </div>
         <PasswordField
           id="signup-password"
