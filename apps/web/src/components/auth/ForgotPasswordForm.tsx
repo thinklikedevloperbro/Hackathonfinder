@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { MailCheck, Send } from 'lucide-react';
 import { ApiClientError, apiFetch } from '@/lib/apiClient';
 import { cn } from '@/lib/cn';
+import { withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function ForgotPasswordForm({ initialEmail = '' }: { initialEmail?: string }) {
+export default function ForgotPasswordForm({ initialEmail = '', next }: { initialEmail?: string; next?: string | null }) {
   const [email, setEmail] = useState(initialEmail);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +29,7 @@ export default function ForgotPasswordForm({ initialEmail = '' }: { initialEmail
     setError(null);
     setBusy(true);
     try {
-      await apiFetch('/api/auth/forgot', { body: { email: value } });
+      await apiFetch('/api/auth/forgot', { body: { email: value, next: next ?? undefined } });
       setSentTo(value);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Something went wrong. Please try again.');
@@ -49,7 +50,7 @@ export default function ForgotPasswordForm({ initialEmail = '' }: { initialEmail
           for 1 hour. Can’t find it? Look in spam or promotions.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/login" className="btn-primary">
+          <Link href={withNext('/login', next)} className="btn-primary">
             Back to sign in
           </Link>
           <button type="button" onClick={() => setSentTo(null)} className="btn-secondary">

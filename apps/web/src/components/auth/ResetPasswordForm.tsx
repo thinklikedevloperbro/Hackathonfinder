@@ -6,11 +6,11 @@ import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { KeyRound, LinkIcon } from 'lucide-react';
 import { ApiClientError, apiFetch } from '@/lib/apiClient';
-import { passwordStrength } from './authUtils';
+import { passwordStrength, withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
 import PasswordField from './PasswordField';
 
-export default function ResetPasswordForm({ token }: { token: string | null }) {
+export default function ResetPasswordForm({ token, next }: { token: string | null; next?: string | null }) {
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -68,10 +68,10 @@ export default function ResetPasswordForm({ token }: { token: string | null }) {
     // Sign straight in with the new password; if that fails, the login page says it's changed.
     const res = email ? await signIn('credentials', { redirect: false, email, password }) : null;
     if (!res || res.error) {
-      router.replace('/login?reset=1');
+      router.replace(withNext('/login?reset=1', next));
       return;
     }
-    router.replace('/profile');
+    router.replace(next ?? '/profile');
     router.refresh();
   };
 

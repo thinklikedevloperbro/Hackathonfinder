@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn, signOut } from 'next-auth/react';
 import { LogIn } from 'lucide-react';
@@ -106,6 +107,12 @@ export default function AdminLogin({ next, denied, error: initialError }: { next
           <Button type="submit" variant="primary" className="w-full" busy={busy} icon={LogIn}>
             {busy ? 'Signing in…' : 'Sign in'}
           </Button>
+          <p className="text-center text-sm text-neutral-500">
+            Forgot your password?{' '}
+            <Link href="/forgot-password?next=%2Fadmin%2Flogin" className="font-medium text-neutral-900 underline underline-offset-2">
+              Reset it by email
+            </Link>
+          </p>
         </form>
       </div>
     </div>

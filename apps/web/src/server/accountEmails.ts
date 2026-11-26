@@ -16,13 +16,15 @@ export async function sendVerificationEmail(user: { _id: Types.ObjectId; email?:
   });
 }
 
-export async function sendPasswordResetEmail(user: { _id: Types.ObjectId; email?: string; name: string }) {
+export async function sendPasswordResetEmail(user: { _id: Types.ObjectId; email?: string; name: string }, next?: string | null) {
   if (!user.email) return;
   const token = await createToken('reset-password', user._id, 60 * 60 * 1000);
+  // "next" is sanitised by the caller, so an emailed reset link can't redirect off-site.
+  const url = `${siteUrl()}/reset-password?token=${token}${next ? `&next=${encodeURIComponent(next)}` : ''}`;
   await sendEmail({
     to: user.email,
     subject: 'Reset your HackathonFinder password',
     text: `Hi ${user.name.split(' ')[0]},\n\nSomeone (hopefully you) asked to reset your password. The link works for 1 hour. If it wasn’t you, ignore this email and your password stays the same.`,
-    action: { label: 'Choose a new password', url: `${siteUrl()}/reset-password?token=${token}` },
+    action: { label: 'Choose a new password', url },
   });
 }

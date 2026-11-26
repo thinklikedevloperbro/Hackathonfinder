@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import AuthShell from '@/components/auth/AuthShell';
 import ResetPasswordForm from '@/components/auth/ResetPasswordForm';
+import { safeNext } from '@/components/auth/authUtils';
 
 export const metadata: Metadata = {
   title: 'Choose a new password',
@@ -14,13 +15,14 @@ export default async function ResetPasswordPage(
 ) {
   const searchParams = await props.searchParams;
   const token = Array.isArray(searchParams.token) ? searchParams.token[0] : searchParams.token;
+  const next = safeNext(searchParams.next);
   return (
     <AuthShell
       title="Fresh"
       accent="start"
       description="Pick a password you don’t use anywhere else. Longer is stronger."
     >
-      <ResetPasswordForm token={token && token.length >= 10 ? token : null} />
+      <ResetPasswordForm token={token && token.length >= 10 ? token : null} next={next} />
     </AuthShell>
   );
 }
