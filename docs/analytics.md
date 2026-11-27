@@ -121,17 +121,23 @@ kept denied on purpose.
 # PostHog
 
 PostHog runs alongside GTM on the public site. It uses the same consent choice (`hf_consent`):
-no events and no PostHog cookie/localStorage until the visitor accepts, and declining wipes the
-PostHog storage as well. Session replay is disabled; autocapture covers clicks and page views.
+the SDK is not even loaded, and no request, cookie, localStorage entry, event or replay is created
+until the visitor accepts; declining wipes the PostHog storage and stops replay. Autocapture
+covers clicks and page views, and **session replay is enabled**: it records the pages, clicks and
+movement on screen, with every form input masked. Add `data-ph-mask` to rendered text that must be
+hidden and `data-ph-block` to whole elements that must not be recorded. Project-side replay
+settings (sampling, linked flags and triggers) are respected — replay is not forced on.
 
 | Where | What it does |
 | --- | --- |
-| `src/instrumentation-client.ts` | Next.js 15.3+ client instrumentation: initialises PostHog before React hydrates. |
-| `src/lib/posthog.ts` | Config, consent opt-in/out, `$pageview`, custom events, identity, storage cleanup. |
-| `src/components/analytics/PostHog.tsx` | One `$pageview` per App Router route; identifies signed-in visitors by account id (never email). Mounted once in `Providers.tsx`. |
+| `src/instrumentation-client.ts` | Next.js 15.3+ client instrumentation: initialises PostHog before React hydrates, but only for a visitor who already accepted (`hf_consent`). |
+| `src/lib/posthog.ts` | Config (including replay), consent opt-in/out, `$pageview`, custom events, identity, `/admin` replay stop/resume, storage cleanup. |
+| `src/components/analytics/PostHog.tsx` | One `$pageview` per App Router route, stops/resumes replay when navigating across `/admin`, identifies signed-in visitors by account id (never email). Mounted once in `Providers.tsx`. |
 | `src/lib/analytics.ts` | `track(event, params)` now forwards custom events to both GTM and PostHog (`page_view` stays a single `$pageview`). |
 | `src/lib/consent.ts` | Applies the choice to GTM and PostHog together. |
 | `src/lib/visitor.ts` | Shared "not on /admin, not for DNT/GPC" rules. |
+| `src/components/consent/ConsentBanner.tsx` | Tells visitors that accepting also enables masked session replay. |
+| `src/data/legalData.ts` | Privacy policy describes replay and the masking rules. |
 
 ## Environment
 
@@ -146,17 +152,44 @@ NEXT_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
 Both are public values consumed by the browser SDK; without the token the module is a no-op.
 Changing either one requires a rebuild/redeploy because `NEXT_PUBLIC_*` values are inlined at
 build time. `.env.vercel` is a local copy of the production values, not the source of truth for
-the Vercel dashboard.
+the Vercel dashboard. Replay also loads the recorder from PostHog's `us-assets.i.posthog.com`
+asset host; make sure ad blockers or a strict CSP do not block it.
+
+## Why replay was not working
+
+The previous config disabled all three prerequisites in `src/lib/posthog.ts`:
+
+| Setting | Why it blocked replay |
+| --- | --- |
+| `disable_session_recording: true` | Turned recording off outright. |
+| `advanced_disable_flags: true` | Skipped the remote config request that carries the replay settings. |
+| `disable_external_dependency_loading: true` | Refused to load the lazily loaded rrweb recorder script. |
+
+All three are now false. Feature flags, surveys, conversations and product tours remain off, so
+the only new requests are the remote config (`/array/<token>/config`), the recorder script and
+the replay snapshots. Declining stops replay and clears storage; the replay config is only kept
+in memory so re-accepting can restart without a reload. Navigating into `/admin` stops replay and
+coming back resumes it.
 
 ## Verify
 
-1. `pnpm dev`, open the site, and check that no request to `us.i.posthog.com` is made and no
-   `ph_*` cookie / localStorage key exists before accepting the banner.
-2. Click **Accept analytics**. A request to `https://us.i.posthog.com/i/v0/e/` should appear and
-   PostHog → Activity should show `$pageview` (plus `$autocapture` events when you click around).
-3. Navigate between pages: one new `$pageview` per route. `/admin` and browsers with DNT/GPC send
-   nothing; decline from "Cookie settings" clears PostHog cookies and local storage.
-4. To test again: `localStorage.removeItem('hf_consent')` in the console and reload.
+1. `pnpm dev`, open the site, and check that no request to `us.i.posthog.com` or
+   `us-assets.i.posthog.com` is made and no `ph_*` cookie / localStorage key exists before
+   accepting the banner.
+2. Click **Accept analytics**. You should see, in order:
+   `GET https://us-assets.i.posthog.com/array/<token>/config` (remote config), a request for
+   `posthog-recorder.js` (or `recorder.js`, depending on remote config), then
+   `POST https://us.i.posthog.com/i/v0/e/` with `$pageview` and `POST https://us.i.posthog.com/s/`
+   with `$snapshot` events.
+3. Click around, type in a form and navigate between pages. PostHog → Activity should show
+   `$pageview` (plus `$autocapture`), and PostHog → Replay should show a recording after a short
+   delay. Form values must appear masked in playback.
+4. Open `/admin`: replay stops (no further `$snapshot` requests). Return to a public page: replay
+   resumes. Browsers with DNT/GPC send nothing; decline from "Cookie settings" stops replay,
+   discards buffered snapshots and clears PostHog cookies and local storage.
+5. Use a normal browser profile for this check: PostHog drops events whose user agent looks like a
+   bot, so headless/automated browsers may fetch the recorder but send no snapshots.
+6. To test again: `localStorage.removeItem('hf_consent')` in the console and reload.
 
 ## Server-side events (optional)
 

@@ -59,7 +59,7 @@ export default function ConsentBanner() {
             Help us improve the station?
           </p>
           <p className="mt-1.5 text-sm leading-6 text-muted">
-            We use Google Analytics and PostHog to see which pages and hackathons are useful. They set cookies and share your visit with us and our analytics providers. You can
+            We use Google Analytics and PostHog to see which pages and hackathons are useful. With PostHog we also record replayable sessions; all form fields are masked. They set cookies and share your visit with us and our analytics providers. You can
             change this anytime in the footer.{' '}
             <Link href="/privacy" className="font-medium text-ink underline decoration-board decoration-2 underline-offset-2 hover:text-accent">
               Privacy policy
