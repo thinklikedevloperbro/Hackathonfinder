@@ -1,13 +1,15 @@
 import 'server-only';
 import { getServerSession, type NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import GitHubProvider from 'next-auth/providers/github';
+import GoogleProvider from 'next-auth/providers/google';
 import { connectDb, isDbConfigured, User, type Role } from '@hackathonfinder/db';
 import { recordSignIn } from './analytics';
 import { appUrl } from './appUrl';
 import { rateLimit } from './rateLimit';
-import { checkPassword, grantsAdmin } from './users';
+import { checkPassword, grantsAdmin, uniqueHandle } from './users';
 
-// Keep NextAuth's sign-in URLs on the same public host users are visiting. In
+// Keep NextAuth's OAuth URLs on the same public host users are visiting. In
 // production, this also overrides an accidentally configured localhost value.
 process.env.NEXTAUTH_URL = appUrl();
 
@@ -44,9 +46,16 @@ const RECHECK_MS = 60_000;
 /** bcrypt hash of a random string, compared against when no account matches. */
 const DUMMY_HASH = '$2b$12$BHG6i1ZjLKkCB0P2eEQ3uexRyWbUXRGZQ0sA0YVU6niIbBhd9svXm';
 
-/** Email and password is the only sign-in method. Every account confirms its email with a 4-digit OTP. */
+/** Which sign-in buttons to show: OAuth providers only appear once their keys are set. */
+export function enabledProviders() {
+  return {
+    google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+    github: Boolean(process.env.GITHUB_ID && process.env.GITHUB_SECRET),
+  };
+}
+
 function providers(): NextAuthOptions['providers'] {
-  return [
+  const list: NextAuthOptions['providers'] = [
     CredentialsProvider({
       id: 'credentials',
       name: 'Email and password',
@@ -71,11 +80,82 @@ function providers(): NextAuthOptions['providers'] {
         if (!(await checkPassword(password, user.passwordHash))) return null;
         // Only told after the right password, so it can't reveal who has an account.
         if (user.banned) throw new Error('AccountBanned');
+        // Only email+password signups need the OTP. OAuth users are confirmed by their provider
+        // in signIn() and are already marked verified in the database, so they log in directly.
         if (!user.emailVerified) throw new Error('EmailNotVerified');
         return { id: String(user._id), email: user.email, name: user.name, image: user.image };
       },
     }),
   ];
+  const on = enabledProviders();
+  if (on.google) {
+    list.push(GoogleProvider({ clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET! }));
+  }
+  if (on.github) {
+    list.push(
+      GitHubProvider({
+        clientId: process.env.GITHUB_ID!,
+        clientSecret: process.env.GITHUB_SECRET!,
+        // next-auth takes the primary email even when GitHub hasn't verified it. Only a
+        // verified address may sign in to (or link with) the account that uses it.
+        userinfo: {
+          url: 'https://api.github.com/user',
+          async request({ client, tokens }) {
+            const profile = await client.userinfo(tokens.access_token!);
+            // If GitHub is slow or down, treat it as "no verified email", which safely fails the sign-in.
+            const res = await fetch('https://api.github.com/user/emails', {
+              headers: { Authorization: `token ${tokens.access_token}`, 'User-Agent': 'HackathonFinder' },
+              signal: AbortSignal.timeout(8_000),
+            }).catch(() => null);
+            const emails: { email: string; primary: boolean; verified: boolean }[] = res?.ok ? await res.json() : [];
+            const verified = emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified);
+            return { ...profile, email: verified?.email ?? null, email_verified: Boolean(verified) };
+          },
+        },
+      })
+    );
+  }
+  return list;
+}
+
+/** Whether Google or GitHub vouched for the email it sent. Anything else is treated as unverified. */
+function providerVerifiedEmail(provider: string, profile: unknown): boolean {
+  const p = (profile ?? {}) as { email_verified?: unknown };
+  if (provider === 'google' || provider === 'github') return p.email_verified === true;
+  return false;
+}
+
+/** Finds or creates the student for an OAuth sign-in, linking the provider to an existing email. */
+async function upsertOAuthUser(input: { provider: string; providerAccountId: string; email?: string | null; name?: string | null; image?: string | null }) {
+  await connectDb();
+  const email = input.email?.toLowerCase() ?? undefined;
+  let user =
+    (await User.findOne({ 'providers.provider': input.provider, 'providers.providerAccountId': input.providerAccountId })) ??
+    (email ? await User.findOne({ email }) : null);
+
+  if (!user) {
+    user = await User.create({
+      email,
+      emailVerified: email ? new Date() : null,
+      name: input.name?.trim() || email?.split('@')[0] || 'Student',
+      handle: await uniqueHandle(input.name || email?.split('@')[0] || 'student'),
+      image: input.image ?? undefined,
+      role: grantsAdmin({ email, emailVerified: email ? new Date() : null }) ? 'admin' : 'student',
+      providers: [{ provider: input.provider, providerAccountId: input.providerAccountId }],
+    });
+    return user;
+  }
+
+  const linked = user.providers.some((p) => p.provider === input.provider && p.providerAccountId === input.providerAccountId);
+  if (!linked) user.providers.push({ provider: input.provider, providerAccountId: input.providerAccountId });
+  // The provider confirmed this email, so it counts as verified.
+  if (email && user.email === email && !user.emailVerified) user.emailVerified = new Date();
+  // The provider's photo only fills an empty profile the first time the account is linked,
+  // so a student who removed their photo doesn't get it back on every sign-in.
+  if (!linked && !user.image && input.image) user.image = input.image;
+  if (grantsAdmin(user)) user.role = 'admin';
+  await user.save();
+  return user;
 }
 
 export const authOptions: NextAuthOptions = {
@@ -85,9 +165,22 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET || (process.env.NODE_ENV !== 'production' ? 'hackathonfinder-dev-secret-change-me' : undefined),
   pages: { signIn: '/login', error: '/login' },
   callbacks: {
-    async signIn() {
-      // Credentials are checked in authorize(); the database id is already on the user.
-      return isDbConfigured();
+    async signIn({ user, account, profile }) {
+      if (!isDbConfigured()) return false;
+      if (account && account.provider !== 'credentials') {
+        const dbUser = await upsertOAuthUser({
+          provider: account.provider,
+          providerAccountId: account.providerAccountId,
+          // An unverified email would let anyone take over the account that uses it.
+          email: providerVerifiedEmail(account.provider, profile) ? user.email : null,
+          name: user.name,
+          image: user.image,
+        });
+        if (dbUser.banned || dbUser.deletedAt) return false;
+        // Hand the database id to the jwt callback.
+        user.id = String(dbUser._id);
+      }
+      return true;
     },
     async jwt({ token, user, trigger }) {
       // On sign-in, whenever the client calls update() after a profile change, and at most once a

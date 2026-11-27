@@ -31,11 +31,13 @@ pnpm dev                  # starts a local MongoDB (data in .data/mongo), sets i
 and index. There is no sample data: listings come from the discovery agents (`pnpm agents:run`) and student
 submissions. Set `MONGODB_URI` in `.env` to use MongoDB Atlas instead.
 
-Accounts are email + password only. Sign-up emails a 4-digit code that must be entered before the first
-sign-in; Google and GitHub sign-in are disabled. Emails (OTP, password reset, reminders, digest and the
-admin Mail page) go through Gmail SMTP when `SMTP_USER`/`SMTP_PASS` are set, otherwise through Resend
+Accounts can use email + password or one tap from Google/GitHub. Email sign-ups get a 4-digit code that
+must be entered before the first sign-in; social sign-ins are confirmed by the provider and create a
+free account automatically for first-time visitors. The "Continue with Google/GitHub" buttons appear as
+soon as their keys are set (see the table below). Emails (OTP, password reset, reminders, digest and
+the admin Mail page) go through Gmail SMTP when `SMTP_USER`/`SMTP_PASS` are set, otherwise through Resend
 when `RESEND_API_KEY` is set; with neither they print in the terminal. To get the admin dashboard locally,
-put your email in `ADMIN_EMAILS`, sign up and enter the OTP.
+put your email in `ADMIN_EMAILS`, sign up (or connect the same email with Google/GitHub) and confirm it.
 
 ## Environment
 
@@ -46,6 +48,8 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 |---|---|---|
 | Database | `MONGODB_URI` | `pnpm dev` runs a local MongoDB |
 | Sign-in | `NEXTAUTH_URL`, `NEXTAUTH_SECRET` (required in production) | Email and password work locally; a 4-digit OTP confirms the address |
+| Google login | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Button hidden; callback URI: `<NEXTAUTH_URL>/api/auth/callback/google` |
+| GitHub login | `GITHUB_ID`, `GITHUB_SECRET` | Button hidden; callback URL: `<NEXTAUTH_URL>/api/auth/callback/github` |
 | Admins | `ADMIN_EMAILS` | Nobody gets the admin role |
 | Email (primary) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Falls back to Resend, then to printing emails in the server log |
 | Email (fallback) | `RESEND_API_KEY`, `EMAIL_FROM` | Emails print in the server log when SMTP isn't set |
@@ -54,7 +58,7 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 | Discovery | `GOOGLE_CSE_KEY/CX` or `BRAVE_SEARCH_API_KEY`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ACCOUNT_ID` | Platform and event-site connectors need no keys. Without a search key, web and social search use DuckDuckGo, which often blocks crawlers; without the Instagram token there are no Graph API hashtag posts |
 | Discovery schedule | `SCRAPE_SCHEDULER`, `SCRAPE_CATCHUP` | The website scrapes every six hours (02:00, 08:00, 14:00 and 20:00 IST) on a long-running server; `off` turns that off |
 | Scheduled jobs | `CRON_SECRET` | Jobs only run in development |
-| Analytics | `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST` | GTM falls back to `GTM-KQSD8NWJ`; PostHog is off without a token. Both only run after consent; see [docs/analytics.md](docs/analytics.md) |
+| Analytics | `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST` | GTM falls back to `GTM-KQSD8NWJ`; PostHog is off without a token. Both only run after consent; PostHog also records masked session replay. See [docs/analytics.md](docs/analytics.md) |
 
 ## Scripts
 

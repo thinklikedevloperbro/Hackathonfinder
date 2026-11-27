@@ -7,16 +7,19 @@ import { signIn } from 'next-auth/react';
 import { ArrowRight, LogIn } from 'lucide-react';
 import { authErrorMessage, withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
+import OAuthButtons, { type AvailableProviders } from './OAuthButtons';
 import PasswordField from './PasswordField';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginForm({
   next,
+  providers,
   error: initialError,
   notice,
 }: {
   next: string | null;
+  providers?: AvailableProviders;
   /** next-auth's ?error= code. */
   error?: string | null;
   notice?: 'deleted' | 'reset' | 'verified' | null;
@@ -84,6 +87,10 @@ export default function LoginForm({
             </Link>
           </FormNotice>
         )}
+      </div>
+
+      <div className="mt-6">
+        <OAuthButtons callbackUrl={target} providers={providers} />
       </div>
 
       <form onSubmit={submit} noValidate className="mt-6 space-y-5">

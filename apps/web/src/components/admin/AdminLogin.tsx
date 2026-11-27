@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn, signOut } from 'next-auth/react';
 import { LogIn } from 'lucide-react';
 import { BrandMark } from '@/components/BrandMark';
+import { ProviderIcon } from '@/components/auth/OAuthButtons';
 import { Button, ErrorBox, inputClass, labelClass, Notice } from './ui';
 
 const NOT_ADMIN = 'This account isn’t an admin.';
@@ -15,19 +15,39 @@ function errorText(code: string | null | undefined): string {
   if (code === 'CredentialsSignin') return 'That email and password don’t match.';
   if (code === 'AccountBanned') return 'This account is suspended.';
   if (code === 'TooManyAttempts') return 'Too many sign-in attempts. Wait 15 minutes and try again.';
-  if (code === 'EmailNotVerified') return 'Confirm your email with the 4-digit code we sent, then sign in again.';
   if (code === 'AccessDenied') return 'That account can’t sign in.';
   return 'Signing in didn’t work. Please try again.';
 }
 
-/** The admin sign-in. Anyone can try, but only verified admin accounts get past it. */
-export default function AdminLogin({ next, denied, error: initialError }: { next: string; denied: boolean; error: string | null }) {
+/**
+ * The admin sign-in form. Anyone can sign in here, but only admins get past it:
+ * any other account is signed straight back out with "This account isn't an admin".
+ */
+export default function AdminLogin({
+  next,
+  denied,
+  autoSignOut,
+  providers,
+  error: initialError,
+}: {
+  next: string;
+  /** Signed in already, with an account that isn't an admin. */
+  denied: boolean;
+  /** Just came back from Google/GitHub with a non-admin account: sign it out now. */
+  autoSignOut: boolean;
+  providers: { google: boolean; github: boolean };
+  error: string | null;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(errorText(initialError));
-  const [signedInOther, setSignedInOther] = useState(denied);
+  const [error, setError] = useState(autoSignOut ? NOT_ADMIN : errorText(initialError));
+  const [signedInOther, setSignedInOther] = useState(denied && !autoSignOut);
+
+  useEffect(() => {
+    if (autoSignOut) void signOut({ redirect: false }).then(() => router.refresh());
+  }, [autoSignOut, router]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,6 +81,11 @@ export default function AdminLogin({ next, denied, error: initialError }: { next
     }
   };
 
+  const oauth = (id: 'google' | 'github') => {
+    setBusy(true);
+    void signIn(id, { callbackUrl: `/admin/login?via=oauth&next=${encodeURIComponent(next)}` });
+  };
+
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
@@ -69,7 +94,7 @@ export default function AdminLogin({ next, denied, error: initialError }: { next
           HackathonFinder
         </p>
         <h1 className="mt-1 text-2xl font-semibold">Admin sign in</h1>
-        <p className="mt-1 text-sm text-neutral-500">For the HackathonFinder team only. Email and password.</p>
+        <p className="mt-1 text-sm text-neutral-500">For the HackathonFinder team only.</p>
 
         <div className="mt-6 space-y-3">
           {error && <ErrorBox>{error}</ErrorBox>}
@@ -107,13 +132,24 @@ export default function AdminLogin({ next, denied, error: initialError }: { next
           <Button type="submit" variant="primary" className="w-full" busy={busy} icon={LogIn}>
             {busy ? 'Signing in…' : 'Sign in'}
           </Button>
-          <p className="text-center text-sm text-neutral-500">
-            Forgot your password?{' '}
-            <Link href="/forgot-password?next=%2Fadmin%2Flogin" className="font-medium text-neutral-900 underline underline-offset-2">
-              Reset it by email
-            </Link>
-          </p>
         </form>
+
+        {(providers.google || providers.github) && (
+          <div className="mt-6 space-y-2 border-t border-neutral-200 pt-6">
+            {providers.google && (
+              <Button className="w-full" disabled={busy} onClick={() => oauth('google')}>
+                <ProviderIcon id="google" />
+                Continue with Google
+              </Button>
+            )}
+            {providers.github && (
+              <Button className="w-full" disabled={busy} onClick={() => oauth('github')}>
+                <ProviderIcon id="github" />
+                Continue with GitHub
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { BadgeCheck, BellRing, CalendarDays, Users } from 'lucide-react';
 import AuthShell from '@/components/auth/AuthShell';
 import SignupForm from '@/components/auth/SignupForm';
 import { safeNext } from '@/components/auth/authUtils';
-import { getSessionUser } from '@/server/auth';
+import { enabledProviders, getSessionUser } from '@/server/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +33,7 @@ export default async function SignupPage(
         { icon: BadgeCheck, text: 'Badges for your first save, your first submission, your first win' },
       ]}
     >
-      <SignupForm next={next} />
+      <SignupForm next={next} providers={enabledProviders()} />
     </AuthShell>
   );
 }

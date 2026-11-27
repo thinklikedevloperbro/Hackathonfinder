@@ -55,7 +55,7 @@ import {
 } from '@/components/admin/listingFields';
 import { ApiError, badRequest, forbidden, notFound, route, type Ctx } from './api';
 import { hackathonFunnel, istMidnight, previousRange, resolveRange, trafficBreakdowns, trafficSeries, trafficSummary, userAnalytics } from './analytics';
-import { getSessionUser, type SessionUser } from './auth';
+import { enabledProviders, getSessionUser, type SessionUser } from './auth';
 import { mailConfigured, sendEmail, siteUrl, smtpConfigured } from './email';
 import { rateLimit } from './rateLimit';
 import { listScrapeRuns, SCRAPE_SCHEDULE, type ScrapeItem, type ScrapeRunSummary } from './scrape';
@@ -1667,6 +1667,7 @@ export async function getSettings() {
     AdminAction.estimatedDocumentCount(),
   ]);
   const env = (name: string) => Boolean(process.env[name]?.trim());
+  const providers = enabledProviders();
   const accountEmails = new Set(admins.map((a) => a.email).filter(Boolean));
   return {
     services: [
@@ -1675,6 +1676,8 @@ export async function getSettings() {
       { name: 'Email (SMTP / Gmail app password)', ok: smtpConfigured(), detail: smtpConfigured() ? `${process.env.SMTP_USER?.trim()} via ${process.env.SMTP_HOST?.trim() || 'smtp.gmail.com'}` : 'Not set' },
       { name: 'Email fallback (Resend)', ok: env('RESEND_API_KEY') && env('EMAIL_FROM'), detail: env('RESEND_API_KEY') ? (env('EMAIL_FROM') ? 'Set' : 'EMAIL_FROM missing') : 'Not set' },
       { name: 'Email sending available', ok: mailConfigured(), detail: mailConfigured() ? 'On' : 'Off: emails print in the server log' },
+      { name: 'Google sign-in', ok: providers.google, detail: providers.google ? 'On' : 'Off' },
+      { name: 'GitHub sign-in', ok: providers.github, detail: providers.github ? 'On' : 'Off' },
       { name: 'AI extraction (Claude)', ok: isAiEnabled(), detail: isAiEnabled() ? 'On' : 'Off: rules-based reading only' },
       { name: 'Session secret (NEXTAUTH_SECRET)', ok: env('NEXTAUTH_SECRET'), detail: env('NEXTAUTH_SECRET') ? 'Set' : 'Missing: required in production' },
       { name: 'Cron secret (CRON_SECRET)', ok: env('CRON_SECRET'), detail: env('CRON_SECRET') ? 'Set' : 'Missing' },

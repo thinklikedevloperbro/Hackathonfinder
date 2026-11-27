@@ -9,13 +9,14 @@ import { ApiClientError, apiFetch } from '@/lib/apiClient';
 import { cn } from '@/lib/cn';
 import { authErrorMessage, passwordStrength, withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
+import OAuthButtons, { type AvailableProviders } from './OAuthButtons';
 import PasswordField from './PasswordField';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Field = 'name' | 'email' | 'password';
 
-export default function SignupForm({ next }: { next: string | null }) {
+export default function SignupForm({ next, providers }: { next: string | null; providers?: AvailableProviders }) {
   const router = useRouter();
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -219,6 +220,14 @@ export default function SignupForm({ next }: { next: string | null }) {
           <FormNotice tone="error">{error}</FormNotice>
         </div>
       )}
+
+      <div className="mt-6">
+        <OAuthButtons
+          callbackUrl={welcome}
+          providers={providers}
+          hint="First time here? Your account is created automatically — no password needed."
+        />
+      </div>
 
       <form onSubmit={submit} noValidate className="mt-6 space-y-5">
         <div>

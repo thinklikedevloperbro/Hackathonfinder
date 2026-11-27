@@ -4,7 +4,7 @@ import { BellRing, Bookmark, Trophy, Users } from 'lucide-react';
 import AuthShell from '@/components/auth/AuthShell';
 import LoginForm from '@/components/auth/LoginForm';
 import { safeNext } from '@/components/auth/authUtils';
-import { getSessionUser } from '@/server/auth';
+import { enabledProviders, getSessionUser } from '@/server/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +37,7 @@ export default async function LoginPage(props: { searchParams: Promise<Search> }
         { icon: Trophy, text: 'Your hackathon record, badges and winning stories' },
       ]}
     >
-      <LoginForm next={next} error={one(searchParams.error)} notice={notice} />
+      <LoginForm next={next} providers={enabledProviders()} error={one(searchParams.error)} notice={notice} />
     </AuthShell>
   );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDb, Hackathon, isDbConfigured, User } from '@hackathonfinder/db';
 import { isAiEnabled } from '@hackathonfinder/ai';
+import { enabledProviders } from '@/server/auth';
 import { mailConfigured } from '@/server/email';
 import { storageMode } from '@/server/storage';
 
@@ -33,6 +34,6 @@ export async function GET() {
     ai: isAiEnabled(),
     email: mailConfigured(),
     storage: storageMode(),
-    signIn: { email: true },
+    signIn: { email: true, ...enabledProviders() },
   });
 }
