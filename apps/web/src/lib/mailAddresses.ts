@@ -1,22 +1,37 @@
 import { siteConfig } from '../data/siteConfig';
 
-/** Which branded mailbox sends which mail. Callers pick a channel; addresses stay in one place. */
+/**
+ * Outgoing mail always comes from the one mailbox that authenticates with the SMTP server.
+ * Hostinger (and most hosts) reject a From address that isn't the authenticated account,
+ * so channels differ only by display name — never by mailbox.
+ */
 export type MailChannel = 'transactional' | 'alerts';
 
-const TRANSACTIONAL_FROM = 'HackathonFinder <noreply@hackathonfinder.in>';
-const ALERTS_FROM = 'HackathonFinder Alerts <alerts@hackathonfinder.in>';
+const DISPLAY_NAMES: Record<MailChannel, string> = {
+  transactional: 'HackathonFinder',
+  alerts: 'HackathonFinder Alerts',
+};
 
-// Older deployments sent everything from the public hello@ inbox. Automated mail must
-// come from noreply@ even when a stale EMAIL_FROM/SMTP_FROM is still set on the host.
-const LEGACY_PUBLIC_FROM = /hello@hackathonfinder\.in/i;
+function sendingMailbox(): string {
+  const smtpUser = process.env.SMTP_USER?.trim();
+  if (smtpUser) return smtpUser;
 
-export function fromAddress(channel: MailChannel = 'transactional'): string {
-  if (channel === 'alerts') return process.env.ALERTS_EMAIL_FROM?.trim() || ALERTS_FROM;
+  // Resend fallback: the address in EMAIL_FROM must be verified on the domain.
   const configured = process.env.EMAIL_FROM?.trim() || process.env.SMTP_FROM?.trim();
-  return configured && !LEGACY_PUBLIC_FROM.test(configured) ? configured : TRANSACTIONAL_FROM;
+  if (configured) {
+    const bracketed = configured.match(/<([^>]+)>/);
+    if (bracketed) return bracketed[1];
+    return configured;
+  }
+  return siteConfig.email;
 }
 
-/** People reply to automated mail at the public inbox, not at noreply@. */
+/** Same mailbox for every channel; only the name in front of it changes. */
+export function fromAddress(channel: MailChannel = 'transactional'): string {
+  return `${DISPLAY_NAMES[channel]} <${sendingMailbox()}>`;
+}
+
+/** People reply to automated mail at the public inbox, not at the sending mailbox. */
 export function replyToAddress(): string {
   return process.env.REPLY_TO_EMAIL?.trim() || siteConfig.email;
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { fromAddress, replyToAddress } from './mailAddresses';
 
-const KEYS = ['EMAIL_FROM', 'SMTP_FROM', 'ALERTS_EMAIL_FROM', 'REPLY_TO_EMAIL'] as const;
+const KEYS = ['SMTP_USER', 'EMAIL_FROM', 'SMTP_FROM', 'REPLY_TO_EMAIL'] as const;
 
 function withEnv(values: Partial<Record<(typeof KEYS)[number], string>>, run: () => void) {
   const previous = new Map(KEYS.map((key) => [key, process.env[key]]));
@@ -22,34 +22,34 @@ function withEnv(values: Partial<Record<(typeof KEYS)[number], string>>, run: ()
   }
 }
 
-test('transactional mail comes from noreply@ by default', () => {
-  withEnv({}, () => assert.equal(fromAddress(), 'HackathonFinder <noreply@hackathonfinder.in>'));
-});
-
-test('daily alerts come from alerts@ by default', () => {
-  withEnv({}, () => assert.equal(fromAddress('alerts'), 'HackathonFinder Alerts <alerts@hackathonfinder.in>'));
-});
-
-test('a stale public From address is replaced by noreply@', () => {
-  withEnv({ EMAIL_FROM: 'HackathonFinder <hello@hackathonfinder.in>' }, () => {
-    assert.equal(fromAddress(), 'HackathonFinder <noreply@hackathonfinder.in>');
-  });
-  withEnv({ SMTP_FROM: 'hello@hackathonfinder.in' }, () => {
-    assert.equal(fromAddress(), 'HackathonFinder <noreply@hackathonfinder.in>');
+test('all channels send from the authenticated SMTP mailbox', () => {
+  withEnv({ SMTP_USER: 'hello@hackathonfinder.in' }, () => {
+    assert.equal(fromAddress(), 'HackathonFinder <hello@hackathonfinder.in>');
+    assert.equal(fromAddress('alerts'), 'HackathonFinder Alerts <hello@hackathonfinder.in>');
   });
 });
 
-test('configured addresses override the defaults', () => {
+test('SMTP_USER wins over a stale EMAIL_FROM, so no alias is needed', () => {
   withEnv(
-    { EMAIL_FROM: 'HF Mail <noreply@hackathonfinder.in>', ALERTS_EMAIL_FROM: 'HF Alerts <alerts@hackathonfinder.in>' },
+    { SMTP_USER: 'hello@hackathonfinder.in', EMAIL_FROM: 'Something Else <noreply@example.com>' },
     () => {
-      assert.equal(fromAddress(), 'HF Mail <noreply@hackathonfinder.in>');
-      assert.equal(fromAddress('alerts'), 'HF Alerts <alerts@hackathonfinder.in>');
+      assert.equal(fromAddress(), 'HackathonFinder <hello@hackathonfinder.in>');
+      assert.equal(fromAddress('alerts'), 'HackathonFinder Alerts <hello@hackathonfinder.in>');
     }
   );
 });
 
-test('replies go to the public hello@ inbox', () => {
+test('without SMTP credentials the Resend fallback still uses one mailbox', () => {
+  withEnv({ EMAIL_FROM: 'HackathonFinder <hello@hackathonfinder.in>' }, () => {
+    assert.equal(fromAddress(), 'HackathonFinder <hello@hackathonfinder.in>');
+    assert.equal(fromAddress('alerts'), 'HackathonFinder Alerts <hello@hackathonfinder.in>');
+  });
+  withEnv({}, () => {
+    assert.equal(fromAddress(), 'HackathonFinder <hello@hackathonfinder.in>');
+  });
+});
+
+test('replies go to the public hello@ inbox, with an optional override', () => {
   withEnv({}, () => assert.equal(replyToAddress(), 'hello@hackathonfinder.in'));
   withEnv({ REPLY_TO_EMAIL: 'support@hackathonfinder.in' }, () => {
     assert.equal(replyToAddress(), 'support@hackathonfinder.in');

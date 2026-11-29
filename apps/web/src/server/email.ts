@@ -10,7 +10,7 @@ export interface Email {
   text: string;
   /** Optional call-to-action button. */
   action?: { label: string; url: string };
-  /** noreply@ for account mail (default), alerts@ for daily deadline alerts. */
+  /** Changes the sender display name; the mailbox is always the authenticated SMTP_USER. */
   channel?: MailChannel;
   /** Overrides the public hello@ reply-to address. */
   replyTo?: string;

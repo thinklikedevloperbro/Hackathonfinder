@@ -52,7 +52,7 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 | GitHub login | `GITHUB_ID`, `GITHUB_SECRET` | Button hidden; callback URL: `<NEXTAUTH_URL>/api/auth/callback/github` |
 | Admins | `ADMIN_EMAILS` | Nobody gets the admin role |
 | Email (primary) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Falls back to Resend, then to printing emails in the server log |
-| Email addresses | `EMAIL_FROM` (noreply@), `ALERTS_EMAIL_FROM` (alerts@), `REPLY_TO_EMAIL` (hello@) | Defaults to the branded domain addresses |
+| Email addresses | `EMAIL_FROM` (Resend fallback), `REPLY_TO_EMAIL` (hello@) | SMTP sends as `SMTP_USER`; OTP, digests and alerts differ only by display name |
 | AI | `ANTHROPIC_API_KEY`, `AI_MODEL` | Rule-based extraction and smart search |
 | Images | `CLOUDINARY_*` | Local uploads in development, links to the source for scraped images |
 | Discovery | `GOOGLE_CSE_KEY/CX` or `BRAVE_SEARCH_API_KEY`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ACCOUNT_ID` | Platform and event-site connectors need no keys. Without a search key, web and social search use DuckDuckGo, which often blocks crawlers; without the Instagram token there are no Graph API hashtag posts |
@@ -94,10 +94,11 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 
 1. Host env: everything in `.env.example`, with `NEXTAUTH_URL=https://www.hackathonfinder.in`, a fresh
    `NEXTAUTH_SECRET`, `CRON_SECRET`, and `ADMIN_EMAILS` (admins are only granted once their email is verified).
-2. Mail: set `SMTP_USER`/`SMTP_PASS` for the one mailbox that sends mail. Add `noreply@` and `alerts@`
-   as aliases on it (or verify the domain in Resend with SPF/DKIM/DMARC). Automated mail uses
-   `noreply@`, daily deadline alerts use `alerts@`, and replies go to `hello@`. Google's SMTP limit is
-   about 500 recipients a day, so use Resend for bulk admin mail.
+2. Mail: set `SMTP_USER`/`SMTP_PASS` for the one mailbox that sends mail. All outgoing mail uses
+   that mailbox — "HackathonFinder" for account mail and "HackathonFinder Alerts" for daily alerts —
+   and replies go to `hello@`. MX/SPF/DKIM/DMARC must be verified. External SMTP clients cannot send
+   as Hostinger aliases, so no separate noreply@/alerts@ addresses are needed. For bulk mail, use a
+   mail provider with a higher daily limit than Hostinger's.
 3. `pnpm db:setup` once against the production database.
 4. Search: add the site in Google Search Console and Bing Webmaster Tools (put their codes in
    `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION`) and submit `https://www.hackathonfinder.in/sitemap.xml`.
