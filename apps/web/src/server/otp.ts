@@ -57,6 +57,8 @@ export async function issueOtp(email: string, code: string = generateOtpCode()):
 
   const sent = await sendEmail({
     to: user.email,
+    // Sign-in codes always come from noreply@.
+    channel: 'transactional',
     subject: `Your HackathonFinder code: ${code}`,
     text: [
       `Hi!`,

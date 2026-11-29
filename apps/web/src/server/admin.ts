@@ -62,6 +62,7 @@ import { listScrapeRuns, SCRAPE_SCHEDULE, type ScrapeItem, type ScrapeRunSummary
 import { listingsChanged } from './hackathons';
 import { storageMode } from './storage';
 import { isSocialLink, sourceFor, submissionTitle } from './submissions';
+import { fromAddress, replyToAddress } from '@/lib/mailAddresses';
 import { adminEmails, grantsAdmin, isAdminEmail } from './users';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -1673,9 +1674,10 @@ export async function getSettings() {
     services: [
       { name: 'Database (MongoDB)', ok: true, detail: 'Connected' },
       { name: 'Image storage (Cloudinary)', ok: storageMode() === 'cloudinary', detail: storageMode() === 'cloudinary' ? 'Cloudinary' : storageMode() === 'local' ? 'Local folder (development only)' : 'Not set up' },
-      { name: 'Email (SMTP / Gmail app password)', ok: smtpConfigured(), detail: smtpConfigured() ? `${process.env.SMTP_USER?.trim()} via ${process.env.SMTP_HOST?.trim() || 'smtp.gmail.com'}` : 'Not set' },
-      { name: 'Email fallback (Resend)', ok: env('RESEND_API_KEY') && env('EMAIL_FROM'), detail: env('RESEND_API_KEY') ? (env('EMAIL_FROM') ? 'Set' : 'EMAIL_FROM missing') : 'Not set' },
+      { name: 'Email (SMTP mailbox)', ok: smtpConfigured(), detail: smtpConfigured() ? `${process.env.SMTP_USER?.trim()} via ${process.env.SMTP_HOST?.trim() || 'smtp.gmail.com'}` : 'Not set' },
+      { name: 'Email fallback (Resend)', ok: env('RESEND_API_KEY'), detail: env('RESEND_API_KEY') ? 'Set' : 'Not set' },
       { name: 'Email sending available', ok: mailConfigured(), detail: mailConfigured() ? 'On' : 'Off: emails print in the server log' },
+      { name: 'Mail identities', ok: true, detail: `${fromAddress()} · alerts: ${fromAddress('alerts')} · replies: ${replyToAddress()}` },
       { name: 'Google sign-in', ok: providers.google, detail: providers.google ? 'On' : 'Off' },
       { name: 'GitHub sign-in', ok: providers.github, detail: providers.github ? 'On' : 'Off' },
       { name: 'AI extraction (Claude)', ok: isAiEnabled(), detail: isAiEnabled() ? 'On' : 'Off: rules-based reading only' },

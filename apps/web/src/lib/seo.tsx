@@ -136,7 +136,8 @@ export function siteJsonLd() {
         founder: [{ '@id': FOUNDER_ID }, { '@id': COFOUNDER_ID }],
         sameAs,
         contactPoint: [
-          { '@type': 'ContactPoint', contactType: 'customer support', email: siteConfig.email, availableLanguage: ['English', 'Hindi'] },
+          { '@type': 'ContactPoint', contactType: 'customer support', email: siteConfig.supportEmail, availableLanguage: ['English', 'Hindi'] },
+          { '@type': 'ContactPoint', contactType: 'general inquiry', email: siteConfig.email, availableLanguage: ['English', 'Hindi'] },
         ],
       },
       founderJsonLd(),

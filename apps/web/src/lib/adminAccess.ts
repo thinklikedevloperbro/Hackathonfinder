@@ -1,4 +1,9 @@
-export const DEFAULT_ADMIN_EMAILS = ['rjdhav67@gmail.com'];
+/** Founders and team: admin role is granted to these domain emails once verified. */
+export const DEFAULT_ADMIN_EMAILS = [
+  'rohit@hackathonfinder.in',
+  'yash@hackathonfinder.in',
+  'suresh@hackathonfinder.in',
+];
 
 export function normalizeAdminEmails(raw?: string | null): string[] {
   const envEmails = (raw ?? '')

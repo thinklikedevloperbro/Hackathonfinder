@@ -3,14 +3,21 @@ import assert from 'node:assert/strict';
 
 import { grantsAdminAccess, isAdminAccessEmail, normalizeAdminEmails } from '../lib/adminAccess';
 
-test('admin email fallback includes the requested account', () => {
+const ADMINS = ['rohit@hackathonfinder.in', 'yash@hackathonfinder.in', 'suresh@hackathonfinder.in'];
+
+test('all three founder/team domain emails are admins by default', () => {
   const previous = process.env.ADMIN_EMAILS;
   process.env.ADMIN_EMAILS = '';
 
   try {
-    assert.ok(normalizeAdminEmails(process.env.ADMIN_EMAILS).includes('rjdhav67@gmail.com'));
-    assert.equal(isAdminAccessEmail('rjdhav67@gmail.com'), true);
+    for (const email of ADMINS) {
+      assert.ok(normalizeAdminEmails(process.env.ADMIN_EMAILS).includes(email));
+      assert.equal(isAdminAccessEmail(email), true);
+    }
     assert.equal(isAdminAccessEmail('someone@example.com'), false);
+    // The old personal Gmail addresses no longer grant access.
+    assert.equal(isAdminAccessEmail('rjdhav67@gmail.com'), false);
+    assert.equal(isAdminAccessEmail('hackathonfinder94@gmail.com'), false);
   } finally {
     if (previous === undefined) delete process.env.ADMIN_EMAILS;
     else process.env.ADMIN_EMAILS = previous;
@@ -18,12 +25,17 @@ test('admin email fallback includes the requested account', () => {
 });
 
 test('an admin email grants admin only after it is verified', () => {
-  assert.equal(grantsAdminAccess({ email: 'rjdhav67@gmail.com', emailVerified: null }), false);
-  assert.equal(grantsAdminAccess({ email: 'RJDHAV67@gmail.com', emailVerified: new Date() }), true);
+  for (const email of ADMINS) {
+    assert.equal(grantsAdminAccess({ email, emailVerified: null }), false);
+    assert.equal(grantsAdminAccess({ email: email.toUpperCase(), emailVerified: new Date() }), true);
+  }
   assert.equal(grantsAdminAccess({ email: 'someone@example.com', emailVerified: new Date() }), false);
   assert.equal(grantsAdminAccess(null), false);
 });
 
 test('ADMIN_EMAILS from the environment are trimmed, lowercased and deduplicated', () => {
-  assert.deepEqual(normalizeAdminEmails(' A@x.in, rjdhav67@gmail.com ,,a@x.in'), ['a@x.in', 'rjdhav67@gmail.com']);
+  const emails = normalizeAdminEmails(' A@x.in, ROHIT@hackathonfinder.in ,,a@x.in');
+  assert.deepEqual(emails.slice(0, 2), ['a@x.in', 'rohit@hackathonfinder.in']);
+  assert.equal(emails.filter((e) => e === 'a@x.in').length, 1);
+  assert.equal(emails.filter((e) => e === 'rohit@hackathonfinder.in').length, 1);
 });

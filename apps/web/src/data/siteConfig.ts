@@ -8,13 +8,16 @@ export const siteConfig = {
   description:
     'Find hackathons online and near you from Unstop, Devfolio, Devpost, MLH and more. Search by city, theme, deadline, team size and prize. Free for students.',
   url: 'https://www.hackathonfinder.in',
+  /** Public contact shown across the site and used as the Reply-To on automated mail. */
   email: 'hello@hackathonfinder.in',
+  /** Support inbox shown in the footer and on legal pages. */
+  supportEmail: 'support@hackathonfinder.in',
   /** When the site went live; used in structured data. */
   foundingDate: '2026-10',
   founder: {
     name: 'Rohit Jadhav',
     role: 'Founder',
-    email: 'rjdhav67@gmail.com',
+    email: 'rohit@hackathonfinder.in',
     instagram: 'https://www.instagram.com/dev.by.rohit/',
     instagramHandle: 'dev.by.rohit',
     linkedin: 'https://www.linkedin.com/in/rohit-jadhav94/',
@@ -23,7 +26,7 @@ export const siteConfig = {
   coFounder: {
     name: 'Yash Desai',
     role: 'Co-founder',
-    email: 'yashdesai5115@gmail.com',
+    email: 'yash@hackathonfinder.in',
     linkedin: 'https://www.linkedin.com/in/yash-desai-1aa9b5310/',
     github: 'https://github.com/yassudicoder',
     website: 'https://the-open-box.vercel.app/',

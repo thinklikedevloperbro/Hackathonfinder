@@ -1,5 +1,6 @@
 import 'server-only';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { fromAddress, replyToAddress, type MailChannel } from '@/lib/mailAddresses';
 import { appUrl } from './appUrl';
 
 export interface Email {
@@ -9,7 +10,13 @@ export interface Email {
   text: string;
   /** Optional call-to-action button. */
   action?: { label: string; url: string };
+  /** noreply@ for account mail (default), alerts@ for daily deadline alerts. */
+  channel?: MailChannel;
+  /** Overrides the public hello@ reply-to address. */
+  replyTo?: string;
 }
+
+export type { MailChannel };
 
 /** Public base URL for links in emails. */
 export function siteUrl(): string {
@@ -26,19 +33,12 @@ export function mailConfigured(): boolean {
   return smtpConfigured() || Boolean(process.env.RESEND_API_KEY?.trim());
 }
 
-function fromAddress(): string {
-  const from = process.env.SMTP_FROM?.trim() || process.env.EMAIL_FROM?.trim();
-  if (from) return from;
-  // Gmail rejects a From address that isn't the authenticated account or an alias.
-  return smtpConfigured() ? `HackathonFinder <${process.env.SMTP_USER!.trim()}>` : 'HackathonFinder <hello@hackathonfinder.in>';
-}
-
 function textWithAction(email: Email): string {
   return email.action ? `${email.text}\n\n${email.action.label}: ${email.action.url}` : email.text;
 }
 
 function toHtml(email: Email): string {
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const paragraphs = email.text
     .split(/\n\s*\n/)
     .map((p) => `<p style="margin:0 0 16px;line-height:1.55">${esc(p).replace(/\n/g, '<br>')}</p>`)
@@ -74,8 +74,9 @@ function smtpTransport(): Transporter {
 async function sendViaSmtp(email: Email): Promise<boolean> {
   try {
     const info = await smtpTransport().sendMail({
-      from: fromAddress(),
+      from: fromAddress(email.channel),
       to: email.to,
+      replyTo: email.replyTo ?? replyToAddress(),
       subject: email.subject,
       text: textWithAction(email),
       html: toHtml(email),
@@ -97,7 +98,7 @@ export async function sendEmail(email: Email): Promise<boolean> {
   if (smtpConfigured()) return sendViaSmtp(email);
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    console.log(`\n[email] To: ${email.to}\n[email] Subject: ${email.subject}\n${textWithAction(email)}\n`);
+    console.log(`\n[email] To: ${email.to}\n[email] From: ${fromAddress(email.channel)}\n[email] Subject: ${email.subject}\n${textWithAction(email)}\n`);
     return true;
   }
   try {
@@ -107,8 +108,9 @@ export async function sendEmail(email: Email): Promise<boolean> {
       signal: AbortSignal.timeout(10_000),
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: fromAddress(),
+        from: fromAddress(email.channel),
         to: email.to,
+        reply_to: email.replyTo ?? replyToAddress(),
         subject: email.subject,
         text: textWithAction(email),
         html: toHtml(email),
@@ -117,7 +119,7 @@ export async function sendEmail(email: Email): Promise<boolean> {
     if (!res.ok) console.error('[email] Resend error', res.status, await res.text());
     return res.ok;
   } catch (err) {
-    console.error('[email] Could not send:', err);
+    console.error('[email] Could not send:', err instanceof Error ? err.message : err);
     return false;
   }
 }

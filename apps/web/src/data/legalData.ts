@@ -46,7 +46,7 @@ export const termsHtml = `
 <p>We may update these terms as the product grows. The date at the top shows the latest version. If a change is significant, we will say so on the site.</p>
 
 <h2>11. Contact</h2>
-<p>Questions? Email <a href="mailto:hello@hackathonfinder.in">hello@hackathonfinder.in</a>.</p>
+<p>Questions? Email <a href="mailto:hello@hackathonfinder.in">hello@hackathonfinder.in</a>. For account or support issues, write to <a href="mailto:support@hackathonfinder.in">support@hackathonfinder.in</a>.</p>
 `;
 
 export const privacyHtml = `
@@ -127,5 +127,5 @@ export const privacyHtml = `
 <p>When what we collect or how we use it changes, we update this policy and the date at the top.</p>
 
 <h2>11. Contact</h2>
-<p>Email <a href="mailto:hello@hackathonfinder.in">hello@hackathonfinder.in</a> with any privacy question or request.</p>
+<p>Email <a href="mailto:hello@hackathonfinder.in">hello@hackathonfinder.in</a> with any privacy question or request, or <a href="mailto:support@hackathonfinder.in">support@hackathonfinder.in</a> for help with your account.</p>
 `;

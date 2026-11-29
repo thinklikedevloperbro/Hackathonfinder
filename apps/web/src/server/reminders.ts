@@ -37,6 +37,8 @@ export async function sendDeadlineReminders(now = new Date()): Promise<{ reminde
     if (user.email && user.emailVerified && user.prefs?.reminders !== false) {
       const ok = await sendEmail({
         to: user.email,
+        // Daily deadline alerts come from alerts@, not the account mailbox.
+        channel: 'alerts',
         subject: `Registration for ${event.title} closes soon`,
         text: `Hi ${user.name.split(' ')[0]},\n\nRegistration for ${event.title} closes ${when}. If you’re still planning to join, now’s the time.`,
         action: { label: 'Open the event', url: `${siteUrl()}${href}` },

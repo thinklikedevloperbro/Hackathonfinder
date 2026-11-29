@@ -4,7 +4,7 @@ Every hackathon. One place. HackathonFinder finds hackathons from Unstop, Devfol
 Instagram, LinkedIn, Facebook, college sites and more, and lists them in one searchable place, nearest first.
 Live at **[hackathonfinder.in](https://hackathonfinder.in)**. Founded by **Rohit Jadhav**
 ([LinkedIn](https://www.linkedin.com/in/rohit-jadhav94/) · [GitHub](https://github.com/rohit94r) ·
-[Instagram](https://www.instagram.com/dev.by.rohit/) · rjdhav67@gmail.com).
+[Instagram](https://www.instagram.com/dev.by.rohit/) · [rohit@hackathonfinder.in](mailto:rohit@hackathonfinder.in)).
 See [concept.md](concept.md) for the full product plan.
 
 ## What's in the box
@@ -37,7 +37,7 @@ free account automatically for first-time visitors. The "Continue with Google/Gi
 soon as their keys are set (see the table below). Emails (OTP, password reset, reminders, digest and
 the admin Mail page) go through Gmail SMTP when `SMTP_USER`/`SMTP_PASS` are set, otherwise through Resend
 when `RESEND_API_KEY` is set; with neither they print in the terminal. To get the admin dashboard locally,
-put your email in `ADMIN_EMAILS`, sign up (or connect the same email with Google/GitHub) and confirm it.
+sign up with `rohit@`, `yash@` or `suresh@hackathonfinder.in` (or connect the same email with Google/GitHub) and confirm it; those three are admins by default.
 
 ## Environment
 
@@ -51,8 +51,8 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 | Google login | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Button hidden; callback URI: `<NEXTAUTH_URL>/api/auth/callback/google` |
 | GitHub login | `GITHUB_ID`, `GITHUB_SECRET` | Button hidden; callback URL: `<NEXTAUTH_URL>/api/auth/callback/github` |
 | Admins | `ADMIN_EMAILS` | Nobody gets the admin role |
-| Email (primary) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Falls back to Resend, then to printing emails in the server log |
-| Email (fallback) | `RESEND_API_KEY`, `EMAIL_FROM` | Emails print in the server log when SMTP isn't set |
+| Email (primary) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Falls back to Resend, then to printing emails in the server log |
+| Email addresses | `EMAIL_FROM` (noreply@), `ALERTS_EMAIL_FROM` (alerts@), `REPLY_TO_EMAIL` (hello@) | Defaults to the branded domain addresses |
 | AI | `ANTHROPIC_API_KEY`, `AI_MODEL` | Rule-based extraction and smart search |
 | Images | `CLOUDINARY_*` | Local uploads in development, links to the source for scraped images |
 | Discovery | `GOOGLE_CSE_KEY/CX` or `BRAVE_SEARCH_API_KEY`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ACCOUNT_ID` | Platform and event-site connectors need no keys. Without a search key, web and social search use DuckDuckGo, which often blocks crawlers; without the Instagram token there are no Graph API hashtag posts |
@@ -94,8 +94,10 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 
 1. Host env: everything in `.env.example`, with `NEXTAUTH_URL=https://www.hackathonfinder.in`, a fresh
    `NEXTAUTH_SECRET`, `CRON_SECRET`, and `ADMIN_EMAILS` (admins are only granted once their email is verified).
-2. Gmail: enable 2-Step Verification, create an app password, and set `SMTP_USER`/`SMTP_PASS` plus a
-   matching `SMTP_FROM`. Google's SMTP limit is about 500 recipients a day, so send admin mail in batches.
+2. Mail: set `SMTP_USER`/`SMTP_PASS` for the one mailbox that sends mail. Add `noreply@` and `alerts@`
+   as aliases on it (or verify the domain in Resend with SPF/DKIM/DMARC). Automated mail uses
+   `noreply@`, daily deadline alerts use `alerts@`, and replies go to `hello@`. Google's SMTP limit is
+   about 500 recipients a day, so use Resend for bulk admin mail.
 3. `pnpm db:setup` once against the production database.
 4. Search: add the site in Google Search Console and Bing Webmaster Tools (put their codes in
    `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION`) and submit `https://www.hackathonfinder.in/sitemap.xml`.

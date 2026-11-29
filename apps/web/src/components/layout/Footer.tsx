@@ -51,6 +51,7 @@ const COLUMNS = [
       { href: '/about', label: 'About' },
       { href: '/how-it-works', label: 'How it works' },
       { href: '/organizers', label: 'For organizers' },
+      { href: `mailto:${siteConfig.supportEmail}`, label: 'Email support' },
       { href: '/privacy', label: 'Privacy' },
       { href: '/terms', label: 'Terms' },
     ],
@@ -78,9 +79,14 @@ export default function Footer() {
           <p className="max-w-xs text-[15px] leading-6 text-muted">
             {siteConfig.tagline} We find hackathons across the internet so you can spend your time building, not searching.
           </p>
-          <a href={`mailto:${siteConfig.email}`} className="inline-block font-mono text-sm text-board hover:underline">
-            {siteConfig.email}
-          </a>
+          <div className="space-y-1">
+            <a href={`mailto:${siteConfig.email}`} className="inline-block font-mono text-sm text-board hover:underline">
+              {siteConfig.email}
+            </a>
+            <a href={`mailto:${siteConfig.supportEmail}`} className="block font-mono text-xs text-muted hover:text-board hover:underline">
+              Support: {siteConfig.supportEmail}
+            </a>
+          </div>
           {SOCIALS.length > 0 && (
             <ul className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
               {SOCIALS.map((s) => (
