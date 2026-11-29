@@ -43,6 +43,9 @@ declare module 'next-auth/jwt' {
 /** How often a signed-in session is re-checked, so a ban or a deleted account takes effect within a minute. */
 const RECHECK_MS = 60_000;
 
+/** One sign-in keeps the session alive for a year on the same device; the client rolls the cookie every 15 minutes. */
+const SESSION_MAX_AGE = 365 * 24 * 60 * 60;
+
 /** bcrypt hash of a random string, compared against when no account matches. */
 const DUMMY_HASH = '$2b$12$BHG6i1ZjLKkCB0P2eEQ3uexRyWbUXRGZQ0sA0YVU6niIbBhd9svXm';
 
@@ -160,7 +163,10 @@ async function upsertOAuthUser(input: { provider: string; providerAccountId: str
 
 export const authOptions: NextAuthOptions = {
   providers: providers(),
-  session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
+  session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE },
+  // v4 signs the initial JWT with jwt.maxAge independently of session.maxAge;
+  // keeping them equal avoids a long-lived cookie wrapping a short-lived token.
+  jwt: { maxAge: SESSION_MAX_AGE },
   // In development a fixed secret keeps sessions across restarts; production must set NEXTAUTH_SECRET.
   secret: process.env.NEXTAUTH_SECRET || (process.env.NODE_ENV !== 'production' ? 'hackathonfinder-dev-secret-change-me' : undefined),
   pages: { signIn: '/login', error: '/login' },

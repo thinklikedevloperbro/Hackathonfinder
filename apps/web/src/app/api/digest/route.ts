@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { CITIES, THEMES } from '@hackathonfinder/shared';
 import { DigestSubscriber } from '@hackathonfinder/db';
-import { readBody, route } from '@/server/api';
+import { ApiError, readBody, route } from '@/server/api';
 import { newDigestToken, sendDigestConfirmation } from '@/server/digest';
+import { rateLimit } from '@/server/rateLimit';
 
 const Body = z.object({
   email: z.string().trim().toLowerCase().email('Add a valid email.'),
@@ -14,6 +15,9 @@ const Body = z.object({
 export const POST = route(
   async ({ req, user }) => {
     const body = await readBody(req, Body);
+    if (!rateLimit(`digest-email:${body.email}`, 3, 60 * 60 * 1000)) {
+      throw new ApiError(429, 'rate_limited', 'You’re doing that too often. Try again in an hour.');
+    }
     const existing = await DigestSubscriber.findOne({ email: body.email });
     if (existing?.confirmedAt && !existing.unsubscribedAt) {
       // Only the address's owner may change what a confirmed subscription sends.
@@ -29,7 +33,10 @@ export const POST = route(
       new DigestSubscriber({ email: body.email, token: newDigestToken() });
     sub.cities = body.cities;
     sub.themes = body.themes;
-    sub.unsubscribedAt = null;
+    // An unsubscribed address must click the new confirmation link before mail resumes.
+    sub.unsubscribedAt = existing?.unsubscribedAt ?? null;
+    sub.confirmedAt = undefined as never;
+    sub.token = newDigestToken();
     // Linked to an account only when it's that account's own address.
     if (user && !sub.userId && user.email?.toLowerCase() === body.email) sub.userId = user.id as never;
     await sub.save();

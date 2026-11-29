@@ -98,6 +98,11 @@ export async function sendEmail(email: Email): Promise<boolean> {
   if (smtpConfigured()) return sendViaSmtp(email);
   const key = process.env.RESEND_API_KEY;
   if (!key) {
+    // Never print OTPs, reset links or digest tokens to production logs.
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[email] No mail transport configured; message not sent.');
+      return false;
+    }
     console.log(`\n[email] To: ${email.to}\n[email] From: ${fromAddress(email.channel)}\n[email] Subject: ${email.subject}\n${textWithAction(email)}\n`);
     return true;
   }

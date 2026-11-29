@@ -9,7 +9,10 @@ function allowedOrigin(origin: string | null): string | null {
   if (!origin) return null;
   if (origin.startsWith('chrome-extension://')) {
     const ids = (process.env.EXTENSION_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-    return !ids.length || ids.includes(origin.slice('chrome-extension://'.length)) ? origin : null;
+    const id = origin.slice('chrome-extension://'.length);
+    // In production only our published extension may call the API. Local dev stays open.
+    if (!ids.length) return process.env.NODE_ENV === 'production' ? null : origin;
+    return ids.includes(id) ? origin : null;
   }
   try {
     return origin === new URL(siteUrl()).origin ? origin : null;

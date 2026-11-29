@@ -26,6 +26,22 @@ export const SEEN_ON = ['instagram', 'whatsapp', 'facebook', 'linkedin', 'websit
 const DAY = 24 * 60 * 60 * 1000;
 const AI_TIMEOUT_MS = 25_000;
 
+/** Reject links that point at internal or loopback hosts before handing them to AI or storing them. */
+const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[::|::$)/i;
+
+function publicHttpUrl(value: string | null | undefined, max = 2000): string | null {
+  if (!value || value.length > max) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    const host = url.hostname.toLowerCase();
+    if (PRIVATE_HOST.test(host) || host.endsWith('.local') || host.endsWith('.internal')) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 // ---------- Validation ----------
 
 const blank = (v: unknown) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v);
@@ -118,6 +134,9 @@ function parseOrThrow<T>(schema: ZodType<T>, raw: unknown): T {
 export async function readSubmission(req: NextRequest): Promise<{ body: SubmissionInput; poster: Buffer | null }> {
   const type = req.headers.get('content-type') ?? '';
   if (type.includes('multipart/form-data')) {
+    // Fail before buffering a huge body; the file itself is capped at 8 MB by readUpload.
+    const length = Number(req.headers.get('content-length') ?? 0);
+    if (length > 10 * 1024 * 1024) throw badRequest('That upload is too large. Maximum size is 8 MB.');
     let form: FormData;
     try {
       form = await req.formData();
@@ -482,7 +501,8 @@ async function aiDraft(input: { url?: string; title?: string; text?: string; ima
       perks: e.perks.slice(0, 10),
       themes: e.themes as ThemeSlug[],
       beginnerFriendly: e.beginnerFriendly,
-      registrationUrl: e.registrationUrl ?? (input.url && !isSocialLink(input.url) ? input.url : null),
+      // Normalise and reject internal links; the admin still confirms before publishing.
+      registrationUrl: publicHttpUrl(e.registrationUrl ?? (input.url && !isSocialLink(input.url) ? input.url : null)),
       summary: e.summary,
       confidence: e.confidence,
       missing: e.missing,
@@ -569,8 +589,10 @@ export async function createSubmission(
       posterUrl = stored.url;
       images.push({ base64: stored.base64, mediaType: stored.mediaType });
     } else if (body.posterUrl) {
-      posterUrl = body.posterUrl;
-      images.push({ url: body.posterUrl });
+      const safeUrl = publicHttpUrl(body.posterUrl);
+      if (!safeUrl) throw badRequest('Use a public https link for the poster.');
+      posterUrl = safeUrl;
+      images.push({ url: safeUrl });
     }
     const message = body.message ?? '';
     if (!url && !posterUrl && message.length < 20) {
@@ -590,7 +612,10 @@ export async function createSubmission(
     const draft = await draftFor({ url, text: body.message, images, sourceHint: `Quick share from a student, seen on ${body.seenOn ?? 'an unknown place'}` });
     doc = { kind: 'quick', email: body.email, seenOn: body.seenOn, url, message: body.message, posterUrl, fields: {}, extracted: draft as Record<string, unknown> };
   } else {
-    const imageUrls = body.imageUrls.slice(0, 6);
+    const imageUrls = body.imageUrls
+      .slice(0, 6)
+      .map((u) => publicHttpUrl(u, 2000))
+      .filter((u): u is string => Boolean(u));
     const text = [body.text.slice(0, 15_000), body.note && `Note from the student: ${body.note}`].filter(Boolean).join('\n\n');
     const draft = await draftFor({
       url,

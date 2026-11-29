@@ -19,7 +19,11 @@ export function generateOtpCode(): string {
 }
 
 function otpSecret(): string {
-  return process.env.NEXTAUTH_SECRET?.trim() || DEV_SECRET;
+  const secret = process.env.NEXTAUTH_SECRET?.trim();
+  if (secret) return secret;
+  // A known HMAC key would make leaked 4-digit codes trivial to crack offline.
+  if (process.env.NODE_ENV === 'production') throw new Error('NEXTAUTH_SECRET is required for email codes.');
+  return DEV_SECRET;
 }
 
 /** HMAC, not a plain hash: a four-digit code would be trivial to reverse from a leaked hash. */

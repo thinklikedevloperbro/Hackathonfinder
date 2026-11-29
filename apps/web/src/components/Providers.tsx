@@ -12,7 +12,7 @@ import CardViewLoginGate from './auth/CardViewLoginGate';
 /** Session, data-fetching and currency context for the whole app, plus global UI outlets. */
 export default function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <SessionProvider refetchOnWindowFocus={false}>
+    <SessionProvider refetchOnWindowFocus={false} refetchInterval={15 * 60}>
       <PostHog />
       <CardViewLoginGate />
       <SWRConfig value={{ fetcher: swrFetcher, revalidateOnFocus: false, shouldRetryOnError: false, dedupingInterval: 4000 }}>

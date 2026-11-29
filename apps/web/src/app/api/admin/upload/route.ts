@@ -9,6 +9,8 @@ import { readUpload, storeImage } from '@/server/storage';
 export const POST = adminRoute(
   async ({ req, user }) => {
     if (!(req.headers.get('content-type') ?? '').startsWith('multipart/form-data')) throw badRequest('Send the image as a file upload.');
+    const length = Number(req.headers.get('content-length') ?? 0);
+    if (length > 10 * 1024 * 1024) throw badRequest('That upload is too large. Maximum size is 8 MB.');
     let form: FormData;
     try {
       form = await req.formData();

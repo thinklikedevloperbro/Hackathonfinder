@@ -183,7 +183,7 @@ async function main() {
     const claimAdmin = await claim.req('/api/admin/users');
     check(
       'signing up with an ADMIN_EMAILS address cannot sign in or claim admin before the 4-digit OTP',
-      reg.status === 200 && claimed?.role === 'student' && !claimSession.user && claimAdmin.status === 403,
+      reg.status === 200 && claimed?.role === 'student' && !claimSession.user && [401, 403].includes(claimAdmin.status),
       `register ${reg.status}, stored ${claimed?.role}, session ${claimSession.user?.role ?? 'none'}, admin API ${claimAdmin.status}`
     );
 
