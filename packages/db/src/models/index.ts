@@ -6,6 +6,7 @@ import { Invite, TeamPost, TeamRequest } from './teams';
 import { Activity, Notification, SavedEvent } from './student';
 import { AgentRun, RawItem, Source } from './discovery';
 import { AuthToken, ContentFlag, DigestSubscriber, Report, Submission } from './moderation';
+import { MailAutomation, MailEnrollment } from './mail';
 import { Conversation, Message } from './chat';
 import { AnalyticsEvent, PageView } from './analytics';
 import { GeoCache } from './geo';
@@ -19,6 +20,7 @@ export * from './teams';
 export * from './student';
 export * from './discovery';
 export * from './moderation';
+export * from './mail';
 export * from './chat';
 export * from './analytics';
 export * from './geo';
@@ -44,6 +46,8 @@ export const ALL_MODELS = [
   Submission,
   Report,
   DigestSubscriber,
+  MailAutomation,
+  MailEnrollment,
   AuthToken,
   ContentFlag,
   Conversation,

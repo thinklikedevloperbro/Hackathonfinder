@@ -25,3 +25,20 @@
 - Test after deploy: **Admin → Mail → send to self**, then sign in with each admin email
   (`rohit@`, `yash@`, `suresh@hackathonfinder.in`) and confirm the 4-digit OTP.
 - Keep `SMTP_PASS` in Vercel environment variables only. Never commit or paste it in chat.
+
+## Onboarding mail automation
+
+- A welcome mail goes out immediately after a successful sign-in. Five more follow daily at
+  09:00 IST, then three at three-day gaps (day 8, 11 and 14). The sequence is nine emails and
+  stops by itself.
+- Existing accounts join on their next sign-in. **Admin → Mail → Automatic onboarding** can
+  queue existing accounts (200 at a time), run anything due, test any step to the admin's inbox,
+  restart the admin's own sequence, resume paused enrollments, and pause the whole automation.
+- Delivery failures retry after six hours; after three failures the enrollment pauses and the
+  admin panel shows the count so it can be resumed after mail settings are fixed.
+- Vercel runs `/api/cron/mail` at `03:30 UTC` (09:00 IST). It uses the same `CRON_SECRET` as the
+  other cron routes; without it the route refuses to run.
+- Every automated email includes one stop link. `GET /api/mail/stop?token=...` shows a
+  confirmation page and the form posts back; this avoids mail scanners stopping a sequence just
+  by opening the link. Manual admin mail is unchanged.
+

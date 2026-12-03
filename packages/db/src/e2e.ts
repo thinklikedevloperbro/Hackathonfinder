@@ -16,6 +16,7 @@ import {
   Conversation,
   Hackathon,
   Invite,
+  MailEnrollment,
   Message,
   Notification,
   PageView,
@@ -207,6 +208,20 @@ async function main() {
     const sa = await A.signIn(a.email, PASSWORD);
     const sb = await B.signIn(b.email, PASSWORD);
     check('student A signs in', sa.user?.id === a.id);
+    // The welcome mail is sent after the response, so give it a moment to land.
+    let onboarding = null;
+    for (let i = 0; i < 10 && !onboarding; i++) {
+      await new Promise((r) => setTimeout(r, 300));
+      onboarding = await MailEnrollment.findOne({ userId: a.id }).lean();
+    }
+    check(
+      'signing in starts the onboarding mail',
+      onboarding?.status === 'active' && onboarding.step === 1 && Boolean(onboarding.nextSendAt),
+      onboarding ? `step ${onboarding.step}` : 'no enrollment'
+    );
+    const stopMail = onboarding ? await anon.req(`/api/mail/stop?token=${onboarding.stopToken}`, { method: 'POST' }) : { status: 0 };
+    const stoppedMail = onboarding ? await MailEnrollment.findById(onboarding._id).lean() : null;
+    check('the onboarding stop link works', stopMail.status === 200 && stoppedMail?.status === 'stopped', `HTTP ${stopMail.status}`);
     // A second browser for A: it must be signed out when A changes the password.
     const A2 = new Client('A2');
     await A2.signIn(a.email, PASSWORD);
@@ -266,6 +281,14 @@ async function main() {
       const r = await X.req(p);
       check(`admin API ${p}`, r.status === 200, `HTTP ${r.status}`);
     }
+    const automation = await X.req('/api/admin/mail/automation');
+    check(
+      'admin sees the onboarding sequence',
+      automation.status === 200 && automation.data?.steps?.length === 9 && automation.data?.stats?.enrolled >= 1,
+      `HTTP ${automation.status}, ${automation.data?.steps?.length ?? 0} steps`
+    );
+    const runMail = await X.req('/api/admin/mail/automation', { method: 'POST', json: { action: 'run' } });
+    check('admin can run due onboarding mail', runMail.status === 200 && typeof runMail.data?.sent === 'number', `HTTP ${runMail.status}`);
     const studentAdmin = await A.req('/api/admin/users');
     check('a student cannot use admin APIs', studentAdmin.status === 403, `HTTP ${studentAdmin.status}`);
     const studentAdminPage = await A.req('/admin');
@@ -310,6 +333,7 @@ async function main() {
       Notification.deleteMany({ userId: { $in: ids } }),
       Activity.deleteMany({ userId: { $in: ids } }),
       ContentFlag.deleteMany({ userId: { $in: ids } }),
+      MailEnrollment.deleteMany({ userId: { $in: ids } }),
       AnalyticsEvent.deleteMany({ $or: [{ userId: { $in: ids } }, { path: '/e2e-test' }] }),
       PageView.deleteMany({ $or: [{ userId: { $in: ids } }, { path: '/e2e-test' }] }),
       AdminAction.deleteMany({ $or: [{ adminId: { $in: ids } }, { targetId: { $in: ids } }] }),

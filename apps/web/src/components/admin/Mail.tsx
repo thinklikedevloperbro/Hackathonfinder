@@ -6,6 +6,7 @@ import { Check, Mail as MailIcon, Send, Trash2, Users } from 'lucide-react';
 import { apiFetch, swrFetcher } from '@/lib/apiClient';
 import { cn } from '@/lib/cn';
 import { MAIL_TEMPLATES, personalize, templateById } from '@/lib/mailTemplates';
+import MailAutomation from './MailAutomation';
 import { ActionStatus, Badge, Button, Empty, inputClass, labelClass, Loading, Notice, PageHeader, Panel, Pager, SearchInput, Segmented, Table, Td, Th, useAction, useConfirm } from './ui';
 import type { Paged, UserRow } from './types';
 
@@ -88,6 +89,8 @@ export default function Mail() {
           Set <strong>SMTP_USER</strong> and <strong>SMTP_PASS</strong> (or <strong>RESEND_API_KEY</strong>) in the environment. Until then emails only print in the server log.
         </Notice>
       )}
+
+      <MailAutomation />
 
       <div className="grid gap-5 xl:grid-cols-2">
         <div className="space-y-5">

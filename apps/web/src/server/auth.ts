@@ -1,11 +1,13 @@
 import 'server-only';
 import { getServerSession, type NextAuthOptions } from 'next-auth';
+import { after } from 'next/server';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import GitHubProvider from 'next-auth/providers/github';
 import GoogleProvider from 'next-auth/providers/google';
 import { connectDb, isDbConfigured, User, type Role } from '@hackathonfinder/db';
 import { recordSignIn } from './analytics';
 import { appUrl } from './appUrl';
+import { enrollOnSignIn } from './mailAutomation';
 import { rateLimit } from './rateLimit';
 import { checkPassword, grantsAdmin, uniqueHandle } from './users';
 
@@ -234,6 +236,16 @@ export const authOptions: NextAuthOptions = {
       // Confirmed ADMIN_EMAILS accounts are stored as admins too, so the admin pages and counts agree with the session.
       await User.updateOne({ _id: user.id }, { $set: { lastLoginAt: new Date(), ...(grantsAdmin(doc) ? { role: 'admin' } : {}) } });
       await recordSignIn(user.id, account?.provider).catch((err) => console.error('[auth] Could not record the sign-in:', err));
+      // Start the onboarding sequence after the response, so a slow mail server
+      // never holds up sign-in. Falls back to waiting if `after` is unavailable.
+      const userId = user.id;
+      const startOnboarding = () =>
+        enrollOnSignIn(userId).catch((err) => console.error('[auth] Could not start the onboarding mail:', err));
+      try {
+        after(startOnboarding);
+      } catch {
+        await startOnboarding();
+      }
     },
   },
 };
