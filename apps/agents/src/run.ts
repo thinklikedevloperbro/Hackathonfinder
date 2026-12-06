@@ -247,7 +247,7 @@ class JobQueue {
 }
 
 /** Bump when the pipeline's rules change, so items rejected under the old rules are read again. */
-export const PIPELINE_VERSION = 4;
+export const PIPELINE_VERSION = 5;
 
 /** Prefix of the removal reason used when a source stops listing an event (so a reappearance revives it). */
 export const AUTO_HIDDEN_REASON = 'Auto-hidden: not listed by its source';

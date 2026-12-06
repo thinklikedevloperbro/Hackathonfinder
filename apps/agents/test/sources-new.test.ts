@@ -1,15 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { hack2skillCandidate, hack2skillDates, hack2skillPage } from '../src/connectors/hack2skill';
+import { hack2skill, hack2skillCandidate, hack2skillDates, hack2skillFromDetails, hack2skillPage, hack2skillSlug } from '../src/connectors/hack2skill';
 import { hackclubCandidate } from '../src/connectors/hackclub';
 import { isLumaHackathon, lumaCandidate } from '../src/connectors/luma';
 import { socialQueries, socialTitle, NETWORKS } from '../src/connectors/social';
-import { parseSerper, plainQuery, searchProvider } from '../src/search';
+import { parseSerper, parseYou, plainQuery, searchProvider } from '../src/search';
 import { CITIES } from '@hackathonfinder/shared';
 import { fakeHttp, json } from './helpers';
 
 const NOW = new Date('2026-11-19T12:00:00+05:30');
 
 describe('Serper and provider failover', () => {
+  it('reads You.com results with the page date leading the snippet', () => {
+    const r = parseYou({ results: { web: [{ url: 'https://www.linkedin.com/posts/x_hackathon-activity-1', title: 'HackX', description: 'Register by 5 Dec', snippets: ['Pune, 12 Dec'], page_age: '2026-11-30T10:00:00', thumbnail_url: 'https://img.example/t.jpg' }, { title: 'no url' }] } });
+    expect(r).toEqual([{ url: 'https://www.linkedin.com/posts/x_hackathon-activity-1', title: 'HackX', snippet: '30 Nov 2026 — Register by 5 Dec … Pune, 12 Dec', image: 'https://img.example/t.jpg' }]);
+  });
+
+  it('asks You.com again without the past-month filter when it finds nothing (undated Instagram posts)', async () => {
+    const urls: string[] = [];
+    const http = fakeHttp({
+      'https://ydc-index.io/v1/search': (url) => {
+        urls.push(url);
+        return json({ results: { web: url.includes('freshness=month') ? [] : [{ url: 'https://www.instagram.com/p/abc/', title: 'Hack' }] } });
+      },
+    });
+    const provider = searchProvider(http, { YOU_API_KEY: 'y' } as NodeJS.ProcessEnv);
+    expect((await provider.search('site:instagram.com hackathon', { recent: true })).map((r) => r.url)).toEqual(['https://www.instagram.com/p/abc/']);
+    expect(urls.length).toBe(2);
+  });
+
+  it('moves from Serper to You.com when Serper runs out of credits', async () => {
+    const http = fakeHttp({
+      'https://google.serper.dev/search': () => json({ message: 'Not enough credits' }, 402),
+      'https://ydc-index.io/v1/search': (url) => {
+        expect(url).toContain('country=IN');
+        return json({ results: { web: [{ url: 'https://y.example/hack', title: 'Hack', description: 'D' }] } });
+      },
+    });
+    const provider = searchProvider(http, { SERPER_API_KEY: 'k', YOU_API_KEY: 'y' } as NodeJS.ProcessEnv);
+    expect((await provider.search('hackathon pune'))[0].url).toBe('https://y.example/hack');
+    expect(provider.id).toBe('you');
+  });
+
   it('reads Serper results and keeps the date Google shows', () => {
     const r = parseSerper({ organic: [{ link: 'https://www.linkedin.com/posts/x_hackathon-activity-1', title: 'HackX 2026', snippet: 'Register by 5 Dec', date: '3 days ago' }] });
     expect(r).toEqual([{ url: 'https://www.linkedin.com/posts/x_hackathon-activity-1', title: 'HackX 2026', snippet: '3 days ago — Register by 5 Dec', image: undefined }]);
@@ -149,6 +180,43 @@ describe('Hack2skill', () => {
     const { start, end } = hack2skillDates(text, NOW);
     expect(start?.toISOString()).toBe('2026-11-06T03:30:00.000Z');
     expect(end?.toISOString()).toBe('2026-12-13T12:30:00.000Z');
+  });
+
+  it('finds the hack2skill.com slug, ignoring tracking parameters and organizer domains', () => {
+    expect(hack2skillSlug('https://hack2skill.com/event/innodata?utm_source=hack2skill&sectionid=1')).toBe('innodata');
+    expect(hack2skillSlug('https://hack2skill.com/event/watchface2026/?utm_source=x')).toBe('watchface2026');
+    expect(hack2skillSlug('https://promptwars.in/promptwars.html')).toBeUndefined();
+    expect(hack2skillSlug('https://hack2skill.com/event/preview/')).toBeUndefined();
+  });
+
+  it('reads dates from the event-details JSON: submission window, extended by a later timeline phase', () => {
+    const details = {
+      submissionStart: '2026-11-10T10:36:00.000Z',
+      submissionEnd: '2026-12-06T18:25:00.000Z',
+      tags: { mode: { value: 'HYBRID' } },
+      sections: [
+        { title: 'Timeline', category: [{ data: [{ description: '<style>.x{color:red}</style><p>Grand Finale 18 Dec 2026, Bengaluru</p><p>Results 30 Dec 2026</p>' }] }] },
+      ],
+    };
+    const r = hack2skillFromDetails(details, NOW);
+    expect(r.start?.toISOString()).toBe('2026-11-10T10:36:00.000Z');
+    expect(r.end?.toISOString()).toBe('2026-12-18T12:30:00.000Z');
+    expect(r.mode).toBe('hybrid');
+    expect(r.text).toContain('Grand Finale 18 Dec 2026');
+    expect(r.text).not.toContain('color:red');
+  });
+
+  it('detail() uses the event-details API for hack2skill.com pages', async () => {
+    const http = fakeHttp({
+      'https://hack2skill.com/api/v1/event/innodata/event-details': () =>
+        json({ success: true, data: { submissionStart: '2026-11-10T10:36:00.000Z', submissionEnd: '2026-12-06T18:25:00.000Z', sections: [] } }),
+    });
+    const c = hack2skillCandidate({ ...event, eventUrl: 'innodata', title: 'Innodata AI Hackathon' }, NOW)!;
+    const ctx = { http, now: NOW, limit: 10, log: () => {}, warn: () => {} } as unknown as Parameters<NonNullable<typeof hack2skill.detail>>[1];
+    const d = await hack2skill.detail!(c, ctx);
+    expect(d.data.startDate).toBe('2026-11-10T10:36:00.000Z');
+    expect(d.data.endDate).toBe('2026-12-06T18:25:00.000Z');
+    expect(http.calls.some((u) => u.includes('/event-details'))).toBe(true);
   });
 });
 

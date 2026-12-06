@@ -105,3 +105,18 @@ describe('web pages', () => {
     expect(pageCandidates(page, { now: NOW, listingSource: 'web' })).toEqual([]);
   });
 });
+
+describe('datesFromText across two months', () => {
+  const now = new Date('2026-12-06T08:00:00Z');
+  it('keeps the stated year for "27th feb - 1st march, 2026" (an event that is over, not next year)', () => {
+    const d = datesFromText('North India’s Largest Technical Fest! Dates : 27th feb - 1st march, 2026', now);
+    expect(d.start?.toISOString()).toBe('2026-02-27T03:30:00.000Z');
+    expect(d.end?.toISOString()).toBe('2026-03-01T12:30:00.000Z');
+  });
+  it('reads month-first ranges and ranges over New Year', () => {
+    expect(datesFromText('Feb 27 – Mar 1, 2026', now).end?.toISOString()).toBe('2026-03-01T12:30:00.000Z');
+    const ny = datesFromText('28 Dec - 2 Jan 2027', now);
+    expect(ny.start?.toISOString()).toBe('2026-12-28T03:30:00.000Z');
+    expect(ny.end?.toISOString()).toBe('2027-01-02T12:30:00.000Z');
+  });
+});

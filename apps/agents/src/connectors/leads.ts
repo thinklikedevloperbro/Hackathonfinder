@@ -124,6 +124,9 @@ const DAY = '(\\d{1,2})(?:st|nd|rd|th)?';
 const SEP = '\\s*(?:-|–|—|to|&|and|,)\\s*';
 const DAY_RANGE = new RegExp(`\\b${DAY}${SEP}${DAY}(?:\\s+of)?[\\s,]+${MONTH_PATTERN}(?:[\\s,']+(\\d{4}))?`, 'i');
 const MONTH_RANGE = new RegExp(`\\b${MONTH_PATTERN}\\s+${DAY}${SEP}${DAY}\\b(?:[\\s,]+(\\d{4}))?`, 'i');
+/** "27th feb - 1st march, 2026" and "Feb 27 – Mar 1, 2026": a range across two months. */
+const CROSS_RANGE = new RegExp(`\\b${DAY}(?:\\s+of)?[\\s,]+${MONTH_PATTERN}${SEP}${DAY}(?:\\s+of)?[\\s,]+${MONTH_PATTERN}(?:[\\s,']+(\\d{4}))?`, 'i');
+const CROSS_MRANGE = new RegExp(`\\b${MONTH_PATTERN}\\s+${DAY}${SEP}${MONTH_PATTERN}\\s+${DAY}\\b(?:[\\s,]+(\\d{4}))?`, 'i');
 const SINGLE = new RegExp(`\\b(?:${DAY}(?:\\s+of)?[\\s\\-/.,]*${MONTH_PATTERN}(?:[\\s\\-/.,']+\\d{4})?|${MONTH_PATTERN}[\\s.]+${DAY}\\b(?:[\\s,]+\\d{4})?|\\d{1,2}[/.-]\\d{1,2}[/.-]20\\d{2})`, 'i');
 const DEADLINE = new RegExp(
   `(last date|deadline|register (?:by|before)|registrations? (?:close|closes|ends?|open till|open until)|apply (?:by|before)|submit by)[^.\\n]{0,40}?(${SINGLE.source.slice(2)})`,
@@ -151,9 +154,18 @@ export function datesFromText(input: string, now: Date): TextDates {
   }
   const range = text.match(DAY_RANGE);
   const mrange = text.match(MONTH_RANGE);
+  const cross = text.match(CROSS_RANGE);
+  const mcross = text.match(CROSS_MRANGE);
   // Take whichever range comes first in the text.
-  const pick = [range, mrange].filter(Boolean).sort((a, b) => a!.index! - b!.index!)[0];
-  if (pick === range && range) {
+  const pick = [range, mrange, cross, mcross].filter(Boolean).sort((a, b) => a!.index! - b!.index!)[0];
+  if (pick && (pick === cross || pick === mcross)) {
+    const [d1, m1, d2, m2, year] = pick === cross ? [pick[1], pick[2], pick[3], pick[4], pick[5]] : [pick[2], pick[1], pick[4], pick[3], pick[5]];
+    out.end = parseDate(`${d2} ${m2} ${year ?? ''}`, { kind: 'end', now });
+    // The stated year belongs to the end; a range over New Year ("28 Dec - 2 Jan 2027") starts the year before.
+    let start = parseDate(`${d1} ${m1} ${year ?? (out.end ? out.end.getUTCFullYear() : '')}`, { kind: 'start', now });
+    if (start && out.end && start > out.end) start = parseDate(`${d1} ${m1} ${out.end.getUTCFullYear() - 1}`, { kind: 'start', now });
+    out.start = start;
+  } else if (pick === range && range) {
     const [, d1, d2, month, year] = range;
     out.start = parseDate(`${d1} ${month} ${year ?? ''}`, { kind: 'start', now });
     out.end = parseDate(`${d2} ${month} ${year ?? ''}`, { kind: 'end', now });

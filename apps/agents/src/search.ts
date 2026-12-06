@@ -3,7 +3,8 @@ import { BlockedError } from './errors';
 import type { Http } from './http';
 import { absoluteUrl, cleanLine } from './text';
 
-// Web search for the search and social connectors. With GOOGLE_CSE_KEY and
+// Web search for the search and social connectors. With SERPER_API_KEY / SERPAPI_KEY we
+// use Google results; with YOU_API_KEY You.com's Search API; with GOOGLE_CSE_KEY and
 // GOOGLE_CSE_CX set we use Google's official Custom Search API; with
 // BRAVE_SEARCH_API_KEY Brave's official API; with SEARXNG_URL a SearXNG instance's
 // JSON API. Without any of them we use DuckDuckGo's HTML endpoint, which its
@@ -302,6 +303,60 @@ export function serper(http: Http, env: NodeJS.ProcessEnv): SearchProvider | nul
   };
 }
 
+interface YouResult {
+  url?: string;
+  title?: string;
+  description?: string;
+  snippets?: string[];
+  page_age?: string;
+  thumbnail_url?: string;
+  original_thumbnail_url?: string;
+}
+
+/** Web results from You.com's Search API. The page date, when given, leads the snippet like Google shows it. */
+export function parseYou(json: { results?: { web?: YouResult[] } }): SearchResult[] {
+  return (json.results?.web ?? [])
+    .map((r) => {
+      const text = [r.description, ...(r.snippets ?? [])].filter(Boolean).join(' … ');
+      const date = r.page_age && /^\d{4}-\d{2}-\d{2}/.test(r.page_age) ? new Date(r.page_age).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : undefined;
+      return {
+        url: absoluteUrl(r.url) ?? '',
+        title: cleanLine(r.title, 200),
+        snippet: cleanLine(date && text ? `${date} — ${text}` : text, 600),
+        image: absoluteUrl(r.original_thumbnail_url ?? r.thumbnail_url),
+      };
+    })
+    .filter((r) => r.url);
+}
+
+/** You.com Search API (YOU_API_KEY): its own web index, India as the country; `site:` works. */
+export function youSearch(http: Http, env: NodeJS.ProcessEnv): SearchProvider | null {
+  const key = env.YOU_API_KEY?.trim();
+  if (!key) return null;
+  http.setHostDelay('ydc-index.io', 300);
+  return {
+    id: 'you',
+    listingSource: 'web',
+    official: true,
+    async search(query, opts) {
+      const ask = async (recent: boolean) => {
+        const q = new URLSearchParams({ query, count: '20', offset: String(Math.min(9, Math.max(0, opts?.page ?? 0))), country: 'IN', safesearch: 'moderate' });
+        if (recent) q.set('freshness', 'month');
+        const json = await http.fetchJson<{ results?: { web?: YouResult[] } }>(`https://ydc-index.io/v1/search?${q}`, {
+          officialApi: true,
+          retries: 1,
+          headers: { 'x-api-key': key },
+        });
+        return parseYou(json);
+      };
+      // You.com has no page date for most Instagram posts, so "past month" drops them all; an empty
+      // answer is asked again without it (posts about events that are over are rejected later anyway).
+      const results = await ask(Boolean(opts?.recent));
+      return results.length || !opts?.recent ? results : ask(false);
+    },
+  };
+}
+
 interface SerpApiOrganic {
   link?: string;
   title?: string;
@@ -333,7 +388,7 @@ export function serpApi(http: Http, env: NodeJS.ProcessEnv): SearchProvider | nu
 }
 
 /** Keys that switch search to an official API (any one provider is enough). */
-export const SEARCH_KEYS = ['SERPER_API_KEY', 'SERPAPI_KEY', 'GOOGLE_CSE_KEY', 'GOOGLE_CSE_CX', 'BRAVE_SEARCH_API_KEY', 'SEARXNG_URL'];
+export const SEARCH_KEYS = ['SERPER_API_KEY', 'YOU_API_KEY', 'SERPAPI_KEY', 'GOOGLE_CSE_KEY', 'GOOGLE_CSE_CX', 'BRAVE_SEARCH_API_KEY', 'SEARXNG_URL'];
 
 /** An error that means this provider is done for the run (bad key, quota or credits used up, rate limited). */
 function providerExhausted(err: unknown): boolean {
@@ -347,12 +402,12 @@ function providerExhausted(err: unknown): boolean {
 const exhausted = new WeakMap<Http, Set<string>>();
 
 /**
- * Every configured provider in order of quality (Serper, SerpAPI, Google Custom Search,
+ * Every configured provider in order of quality (Serper, You.com, SerpAPI, Google Custom Search,
  * Brave, SearXNG, then DuckDuckGo). A query goes to the first one still working; when a
  * provider's key is refused or its quota runs out, the rest of the run moves on to the next.
  */
 export function searchProvider(http: Http, env: NodeJS.ProcessEnv): SearchProvider {
-  const chain = [serper(http, env), serpApi(http, env), googleCse(http, env), braveSearch(http, env), searxng(http, env)].filter((p): p is SearchProvider => p !== null);
+  const chain = [serper(http, env), youSearch(http, env), serpApi(http, env), googleCse(http, env), braveSearch(http, env), searxng(http, env)].filter((p): p is SearchProvider => p !== null);
   // DuckDuckGo only when nothing official is set up: it blocks automated queries almost at once.
   if (!chain.length) chain.push(duckDuckGo(http));
   if (chain.length === 1) return chain[0];

@@ -373,6 +373,8 @@ describe('lablab', () => {
   it('reads the list and an event page', () => {
     const list = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [{ '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', url: 'https://lablab.ai/ai-hackathons/vultr-hackathon' }, { '@type': 'ListItem', url: 'https://lablab.ai/blog/x' }] }] })}</script>`;
     expect(lablabEventUrls(list)).toEqual(['https://lablab.ai/ai-hackathons/vultr-hackathon']);
+    const moved = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'CollectionPage', mainEntity: { '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', url: 'https://starfieldlabs.ai/ai-hackathons/dark-factory-hackathon' }, { '@type': 'ListItem', url: 'https://starfieldlabs.ai/profile/x' }] } })}</script>`;
+    expect(lablabEventUrls(moved)).toEqual(['https://starfieldlabs.ai/ai-hackathons/dark-factory-hackathon']);
     const ev = { '@type': 'Event', name: 'Vultr: Agent Rush Hackathon', startDate: '2026-11-03T15:00:00.000Z', endDate: '2026-11-08T22:00:00.000Z', eventAttendanceMode: 'https://schema.org/MixedEventAttendanceMode', location: { '@type': 'VirtualLocation', url: 'https://lablab.ai/ai-hackathons/vultr-hackathon' }, image: 'https://storage.googleapis.com/lablab-static-eu/events/banner.jpg', offers: { price: '0', priceCurrency: 'USD', url: 'https://lablab.ai/ai-hackathons/vultr-hackathon' } };
     const c = lablabCandidate('https://lablab.ai/ai-hackathons/vultr-hackathon', [ev])!;
     // Built online with an optional on-site day abroad: a remote-first hybrid, listed for its online part.

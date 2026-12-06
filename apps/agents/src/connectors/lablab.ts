@@ -8,8 +8,11 @@ import { arr, isObj, url } from './util';
 // lablab.ai lists its AI hackathons (newest first) as a schema.org ItemList, and
 // each event page carries a schema.org Event with dates and the banner. Past events
 // stay in the list, so only the newest few pages are read; ended ones are rejected.
+// Since late 2026 lablab.ai redirects to starfieldlabs.ai (same paths) and nests the
+// ItemList under a CollectionPage's mainEntity; both hosts and both shapes are read.
 
-const LIST = 'https://lablab.ai/ai-hackathons';
+const LIST = 'https://starfieldlabs.ai/ai-hackathons';
+const EVENT_URL = /^https:\/\/(?:www\.)?(?:lablab|starfieldlabs)\.ai\/ai-hackathons\/[a-z0-9-]+\/?$/i;
 const MAX_EVENTS = 12;
 
 /** Event page URLs from the list page's JSON-LD ItemList, in order. */
@@ -22,10 +25,11 @@ export function lablabEventUrls(html: string): string[] {
     if (node['@type'] === 'ItemList') {
       for (const item of arr(node.itemListElement)) {
         const u = isObj(item) ? url(item.url ?? item.item, LIST) : undefined;
-        if (u && /^https:\/\/lablab\.ai\/ai-hackathons\/[a-z0-9-]+\/?$/i.test(u) && !urls.includes(u)) urls.push(u);
+        if (u && EVENT_URL.test(u) && !urls.includes(u)) urls.push(u);
       }
     }
     if (Array.isArray(node['@graph'])) visit(node['@graph']);
+    if (node.mainEntity) visit(node.mainEntity);
   };
   readJsonLd($).forEach(visit);
   return urls;
@@ -55,7 +59,7 @@ export const lablab: Connector = {
   name: 'lablab.ai',
   kind: 'platform',
   defaultSchedule: '0 2,8,14,20 * * *',
-  description: 'AI hackathons from lablab.ai (schema.org events on each page; online, worldwide).',
+  description: 'AI hackathons from lablab.ai / starfieldlabs.ai (schema.org events on each page; online, worldwide).',
   trust: 0.85,
   extract: 'missing',
   complete: true,

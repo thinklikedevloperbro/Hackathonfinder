@@ -81,7 +81,9 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 - **Website:** any Node host or Vercel (`apps/web`). Set the variables above. `apps/web/vercel.json` schedules
   deadline reminders daily, the weekly digest on Mondays and the discovery scrape every six hours (02:00, 08:00, 14:00 and 20:00 IST)
   (`/api/cron/reminders`, `/api/cron/digest`, `/api/cron/scrape`, authorised with `CRON_SECRET`). On a
-  long-running Node server the website runs the scrape timer itself (`src/instrumentation.ts`).
+  long-running Node server (Hostinger, a VPS) the website runs all of these itself (`src/instrumentation.ts`):
+  the scrape timer, plus reminders, onboarding mail and the digest by calling its own cron routes. Hostinger
+  steps: [docs/deployment.md](docs/deployment.md#hostinger-nodejs-web-app).
 - **Database:** MongoDB Atlas. Run `pnpm db:setup` once against the production database: it creates all
   27 collections and their indexes (also created on first use). Atlas → **Network Access** must allow your host: Vercel functions use
   dynamic egress IPs, so add `0.0.0.0/0` (or Vercel Secure Compute if you have it). Without this every page
