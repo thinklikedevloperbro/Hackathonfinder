@@ -284,8 +284,9 @@ export default async function HomePage() {
                 description="Promoted listings first, then the biggest prize pools still open for registration."
                 action={{ href: '/hackathons-with-prizes', label: 'See all by prize' }}
               />
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-                <HackathonCard h={featured[0]} variant="featured" eager />
+              {/* grid-cols-1 on phones: an unsized column grows to the widest ticket and pushes the page sideways. */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+                <HackathonCard h={featured[0]} variant="featured" />
                 {featured.length > 1 && (
                   <div className="flex flex-col gap-4">
                     {featured.slice(1).map((h) => (
@@ -380,9 +381,9 @@ export default async function HomePage() {
                 <li key={c.href}>
                   <Link
                     href={c.href}
-                    className="group flex h-full flex-col overflow-hidden rounded-lg border-2 border-ink bg-card shadow-[4px_4px_0_0_rgb(var(--hf-ink))] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_0_rgb(var(--hf-ink))] motion-reduce:transition-none"
+                    className="hit-pad group flex h-full flex-col rounded-lg border-2 border-ink bg-card shadow-[4px_4px_0_0_rgb(var(--hf-ink))] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_0_rgb(var(--hf-ink))] motion-reduce:transition-none"
                   >
-                    <div className="relative aspect-[16/10] overflow-hidden border-b-2 border-ink bg-[#e6dfd1] dark:bg-[#26231d]">
+                    <div className="relative aspect-[16/10] overflow-hidden rounded-t-[6px] border-b-2 border-ink bg-[#e6dfd1] dark:bg-[#26231d]">
                       <Image
                         src={c.photo.src}
                         alt={c.alt}
@@ -465,7 +466,7 @@ export default async function HomePage() {
                   <li key={c.slug}>
                     <Link
                       href={`/cities/${c.slug}`}
-                      className="group block rounded-md transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent motion-reduce:transition-none"
+                      className="hit-pad group block rounded-md transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent motion-reduce:transition-none"
                     >
                       <StationBoard en={c.name} note={c.open === 1 ? '1 open' : `${c.open} open`} posts />
                     </Link>
@@ -521,7 +522,7 @@ export default async function HomePage() {
               description="Guides for the build and the pitch, briefings on what is moving in tech, and stories from students who have done it."
             />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              <Link href="/blog" className="group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
+              <Link href="/blog" className="hit-pad group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
                 <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink">Blog & guides</span>
                 <h3 className="mt-2 text-xl font-bold leading-snug">{blogPosts[0]?.title ?? 'Hackathon guides'}</h3>
                 <p className="mt-2 text-sm leading-6 text-ink/70">How to pick an event, build fast, find teammates and pitch to judges.</p>
@@ -529,7 +530,7 @@ export default async function HomePage() {
                   All guides <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
                 </span>
               </Link>
-              <Link href="/news" className="group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
+              <Link href="/news" className="hit-pad group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
                 <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink">News & trends</span>
                 <h3 className="mt-2 text-xl font-bold leading-snug">{newsPosts[0]?.title ?? 'Tech news for builders'}</h3>
                 <p className="mt-2 text-sm leading-6 text-ink/70">AI models, the skills internships ask for and where the market is heading.</p>
@@ -537,7 +538,7 @@ export default async function HomePage() {
                   All briefings <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
                 </span>
               </Link>
-              <Link href="/wins" className="group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
+              <Link href="/wins" className="hit-pad group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
                 <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink">Winning stories</span>
                 <h3 className="mt-2 text-xl font-bold leading-snug">What judges actually rewarded</h3>
                 <p className="mt-2 text-sm leading-6 text-ink/70">Students share the problem, what they built and what they would change.</p>
@@ -580,7 +581,7 @@ export default async function HomePage() {
               </div>
               <Link
                 href="/submit"
-                className="btn shrink-0 border-navy bg-navy text-board shadow-[3px_3px_0_0_rgb(22_19_15/0.35)] hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                className="btn hit-pad shrink-0 border-navy bg-navy text-board shadow-[3px_3px_0_0_rgb(22_19_15/0.35)] hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
               >
                 Submit a hackathon
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

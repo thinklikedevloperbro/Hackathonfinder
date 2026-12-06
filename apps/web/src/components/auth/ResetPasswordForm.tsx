@@ -66,7 +66,7 @@ export default function ResetPasswordForm({ token, next }: { token: string | nul
       return;
     }
     // Sign straight in with the new password; if that fails, the login page says it's changed.
-    const res = email ? await signIn('credentials', { redirect: false, email, password }) : null;
+    const res = email ? await signIn('credentials', { redirect: false, email, password }).catch(() => null) : null;
     if (!res || res.error) {
       router.replace(withNext('/login?reset=1', next));
       return;

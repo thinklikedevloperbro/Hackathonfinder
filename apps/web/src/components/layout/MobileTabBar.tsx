@@ -46,7 +46,8 @@ export default function MobileTabBar() {
       <nav
         data-theme="dark"
         aria-label="Sections"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 pb-[env(safe-area-inset-bottom)] text-ink backdrop-blur supports-[backdrop-filter]:bg-surface/85 lg:hidden"
+        // Solid, not blurred: a backdrop blur is redrawn on every frame of scrolling, which phones feel.
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface pb-[env(safe-area-inset-bottom)] text-ink lg:hidden"
       >
         <ul className="mx-auto grid h-[60px] max-w-lg grid-cols-5">
           {TABS.map((t) => {

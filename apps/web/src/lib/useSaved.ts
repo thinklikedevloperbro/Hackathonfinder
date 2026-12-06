@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
-import { useSession } from 'next-auth/react';
+import { useAuthStatus } from './useAuthStatus';
 import { logActivity } from './activity';
 import { apiFetch } from './apiClient';
 
@@ -44,7 +44,7 @@ type ServerList = { items: { slug: string; status: TrackStatus }[] };
 
 /** "My hackathons": the account's tracker when signed in, this browser's list otherwise. */
 export function useSaved() {
-  const { status: sessionStatus } = useSession();
+  const sessionStatus = useAuthStatus();
   const signedIn = sessionStatus === 'authenticated';
   const [local, setLocal] = useState<SavedMap>({});
   const [localReady, setLocalReady] = useState(false);
@@ -103,10 +103,13 @@ export function useSaved() {
     [data, mutate]
   );
 
+  // Signed in, these return the request: it rejects when the server didn't take the change (the
+  // list has already gone back to what the server holds), so the caller can say so.
+
   /** `title` labels the entry in the student's activity log. */
   const toggle = useCallback(
-    (slug: string, title = slug) => {
-      if (signedIn) return void change(slug, saved[slug] ? null : 'saved');
+    (slug: string, title = slug): Promise<void> | undefined => {
+      if (signedIn) return change(slug, saved[slug] ? null : 'saved');
       const next = read();
       if (next[slug]) delete next[slug];
       else {
@@ -119,8 +122,8 @@ export function useSaved() {
   );
 
   const setStatus = useCallback(
-    (slug: string, status: TrackStatus, title = slug) => {
-      if (signedIn) return void change(slug, status);
+    (slug: string, status: TrackStatus, title = slug): Promise<void> | undefined => {
+      if (signedIn) return change(slug, status);
       write({ ...read(), [slug]: status });
       logActivity({ type: status, label: title, href: `/hackathons/${slug}` });
     },
@@ -128,8 +131,8 @@ export function useSaved() {
   );
 
   const remove = useCallback(
-    (slug: string) => {
-      if (signedIn) return void change(slug, null);
+    (slug: string): Promise<void> | undefined => {
+      if (signedIn) return change(slug, null);
       const next = read();
       delete next[slug];
       write(next);

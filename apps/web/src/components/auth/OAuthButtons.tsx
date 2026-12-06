@@ -78,7 +78,8 @@ function Buttons({
             type="button"
             onClick={() => {
               setBusy(p.id);
-              void signIn(p.id, { callbackUrl });
+              // Normally the page leaves for the provider; if that fails, the buttons work again.
+              void signIn(p.id, { callbackUrl }).catch(() => setBusy(null));
             }}
             disabled={busy !== null}
             className="btn-secondary w-full py-2.5 text-sm"

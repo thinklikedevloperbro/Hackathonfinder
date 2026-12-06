@@ -27,6 +27,8 @@ export default function CalendarView({ items, nowIso }: { items: HackathonView[]
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [month, setMonth] = useState(Number(today.slice(5, 7)) - 1);
   const [show, setShow] = useState<'both' | 'start' | 'deadline'>('both');
+  // The day whose full list is open; a day shows three events until then.
+  const [openDay, setOpenDay] = useState<string | null>(null);
 
   const byDay = useMemo(() => {
     const map = new Map<string, DayEvent[]>();
@@ -121,7 +123,7 @@ export default function CalendarView({ items, nowIso }: { items: HackathonView[]
                     {cell.day}
                   </span>
                   <ul className="space-y-1">
-                    {cell.events.slice(0, 3).map(({ h, kind }) => (
+                    {(openDay === cell.key ? cell.events : cell.events.slice(0, 3)).map(({ h, kind }) => (
                       <li key={`${h.slug}-${kind}`}>
                         <Link
                           href={`/hackathons/${h.slug}`}
@@ -137,7 +139,16 @@ export default function CalendarView({ items, nowIso }: { items: HackathonView[]
                       </li>
                     ))}
                     {cell.events.length > 3 && (
-                      <li className="px-1.5 text-[11px] font-medium text-ink/60">+{cell.events.length - 3} more</li>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => setOpenDay(openDay === cell.key ? null : cell.key)}
+                          aria-expanded={openDay === cell.key}
+                          className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-ink/60 transition-colors hover:bg-ink/5 hover:text-ink"
+                        >
+                          {openDay === cell.key ? 'Show less' : `+${cell.events.length - 3} more`}
+                        </button>
+                      </li>
                     )}
                   </ul>
                 </>

@@ -2,6 +2,7 @@
 
 import useSWR from 'swr';
 import { useSession } from 'next-auth/react';
+import { useAuthStatus } from './useAuthStatus';
 
 /** The signed-in student's account as returned by GET /api/me (see server/me.ts). */
 export interface Me {
@@ -34,7 +35,8 @@ export interface Me {
  * Call `refresh()` after changing the account so every component updates.
  */
 export function useMe() {
-  const { status, update } = useSession();
+  const { update } = useSession();
+  const status = useAuthStatus();
   const signedIn = status === 'authenticated';
   const { data, mutate, isLoading } = useSWR<{ user: Me | null }>(signedIn ? '/api/me' : null);
   const me = signedIn ? data?.user ?? null : null;

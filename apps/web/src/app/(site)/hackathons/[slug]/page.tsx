@@ -415,7 +415,7 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
               {!isTechEvent(h.type) && (
               <Link
                 href={`/teams?hackathon=${h.slug}`}
-                className="station-board mt-4 flex items-center justify-between px-5 py-4 font-display text-[17px] font-bold uppercase tracking-[0.04em] transition-transform hover:-translate-y-0.5"
+                className="hit-pad station-board mt-4 flex items-center justify-between px-5 py-4 font-display text-[17px] font-bold uppercase tracking-[0.04em] transition-transform hover:-translate-y-0.5"
               >
                 <span className="flex items-center gap-2.5">
                   <Users className="h-5 w-5" aria-hidden="true" />

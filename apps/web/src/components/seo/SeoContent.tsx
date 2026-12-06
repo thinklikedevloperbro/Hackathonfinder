@@ -24,7 +24,7 @@ export default function SeoContent({
       {links && links.length > 0 && (
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="card flex items-center justify-between gap-3 p-4 text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-lift">
+            <Link key={l.href} href={l.href} className="hit-pad card flex items-center justify-between gap-3 p-4 text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-lift">
               {l.label}
               <ArrowRight className="h-4 w-4 shrink-0" />
             </Link>

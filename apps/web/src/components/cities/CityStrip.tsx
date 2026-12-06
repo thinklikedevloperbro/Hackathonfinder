@@ -66,13 +66,13 @@ export default function CityStrip({ slug, snapshot }: CityStripProps) {
             <>
               <div className="mt-3 flex -space-x-2">
                 {students.map((p) => (
-                  <Link key={p.handle} href={`/u/${p.handle}`} title={p.name} className="rounded-full transition hover:-translate-y-0.5">
+                  <Link key={p.handle} href={`/u/${p.handle}`} title={p.name} className="hit-pad rounded-full transition hover:-translate-y-0.5">
                     <Avatar name={p.name} size="sm" />
                     <span className="sr-only">{p.name}</span>
                   </Link>
                 ))}
                 {studentTotal > students.length && (
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink/10 text-[11px] font-bold text-ink ring-2 ring-surface">
+                  <span className="relative inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink/10 text-[11px] font-bold text-ink ring-2 ring-surface">
                     +{studentTotal - students.length}
                   </span>
                 )}

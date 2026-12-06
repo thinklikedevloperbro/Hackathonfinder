@@ -47,12 +47,13 @@ export default function ConsentBanner() {
   if (!open) return null;
 
   return (
+    // The strip spans the screen but only the card takes clicks; the page either side of it stays usable.
     <div
       role="region"
       aria-label="Analytics consent"
-      className="fixed inset-x-0 bottom-[var(--hf-dock,0px)] z-[70] px-3 pb-3 sm:px-4 sm:pb-4 lg:bottom-0"
+      className="pointer-events-none fixed inset-x-0 bottom-[var(--hf-dock,0px)] z-[70] px-3 pb-3 sm:px-4 sm:pb-4 lg:bottom-0"
     >
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 rounded-md border-2 border-ink/15 bg-card p-4 text-ink shadow-lift sm:flex-row sm:items-center sm:p-5">
+      <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-4 rounded-md border-2 border-ink/15 bg-card p-4 text-ink shadow-lift sm:flex-row sm:items-center sm:p-5">
         <div className="min-w-0 flex-1">
           <p className="eyebrow mb-2">Your choice</p>
           <p className="font-display text-[19px] font-bold uppercase leading-tight tracking-[0.02em]">

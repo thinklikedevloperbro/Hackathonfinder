@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { ApiClientError, apiFetch, goToLogin } from '@/lib/apiClient';
 import type { Viewer } from './model';
@@ -9,10 +9,11 @@ import type { Viewer } from './model';
 export function useViewer(): { viewer: Viewer | null; ready: boolean } {
   const { data, status } = useSession();
   const user = status === 'authenticated' ? data?.user : null;
-  return {
-    viewer: user?.id ? { id: user.id, handle: user.handle, role: user.role } : null,
-    ready: status !== 'loading',
-  };
+  const [id, handle, role] = [user?.id, user?.handle, user?.role];
+  // The same object from render to render: effects that depend on it (opening a form from the URL)
+  // would otherwise run after every render and reopen the form as soon as it was closed.
+  const viewer = useMemo(() => (id ? { id, handle, role } : null), [id, handle, role]);
+  return { viewer, ready: status !== 'loading' };
 }
 
 export function errorMessage(err: unknown): string {

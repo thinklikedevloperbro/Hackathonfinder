@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
-import { useSession } from 'next-auth/react';
+import { useAuthStatus } from '@/lib/useAuthStatus';
 import {
   Bell,
   Clock,
@@ -64,7 +64,7 @@ export const NOTIFICATION_ICONS: Record<NotificationType, LucideIcon> = {
 export const BELL_KEY = '/api/me/notifications?limit=8';
 
 export function useNotificationBell() {
-  const { status } = useSession();
+  const status = useAuthStatus();
   return useSWR<NotificationPage>(status === 'authenticated' ? BELL_KEY : null, { refreshInterval: 60_000 });
 }
 

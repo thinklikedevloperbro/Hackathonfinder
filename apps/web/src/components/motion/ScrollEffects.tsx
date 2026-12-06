@@ -1,26 +1,23 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+
+const PENDING = '[data-reveal]:not(.is-visible), [data-reveal-stagger]:not(.is-visible)';
 
 /**
  * Site-wide scroll motion, driven by data attributes so pages stay server-rendered:
  * - data-reveal="up|left|right|zoom|fade" fades an element in when it scrolls into view.
  * - data-reveal-stagger on a container reveals its children one after another.
- * - data-parallax="0.15" (optionally data-parallax-axis="x") drifts an element while scrolling.
- * Also drives the scroll progress bar it renders at the top of the page.
+ * Also renders the scroll progress bar at the top of the page.
  */
 export default function ScrollEffects() {
   const pathname = usePathname();
+  const bar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const root = document.documentElement;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const pending = () =>
-      document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-visible), [data-reveal-stagger]:not(.is-visible)');
-
-    if (reduce) {
-      pending().forEach((el) => el.classList.add('is-visible'));
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.querySelectorAll<HTMLElement>(PENDING).forEach((el) => el.classList.add('is-visible'));
       return;
     }
 
@@ -35,24 +32,41 @@ export default function ScrollEffects() {
       },
       { rootMargin: '0px 0px -8% 0px', threshold: 0.1 }
     );
-    const observeAll = () => pending().forEach((el) => io.observe(el));
-    observeAll();
-    const mo = new MutationObserver(observeAll);
+    const observeWithin = (root: ParentNode) => root.querySelectorAll<HTMLElement>(PENDING).forEach((el) => io.observe(el));
+    observeWithin(document);
+
+    // Content rendered later (client-side lists) is checked as it arrives. Only the added nodes are
+    // searched: the homepage's departures board changes the page many times a second, and searching
+    // the whole document each time kept the main thread busy and made scrolling stutter.
+    const mo = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          if (node.matches(PENDING)) io.observe(node);
+          observeWithin(node);
+        }
+      }
+    });
     mo.observe(document.body, { childList: true, subtree: true });
 
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+    };
+  }, [pathname]);
+
+  // The progress bar runs on CSS scroll-driven animations where supported (globals.css). Elsewhere it
+  // is moved here, once per frame, on the bar itself: a custom property on <html> would make the
+  // browser restyle the whole page on every frame of scrolling.
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || CSS.supports('animation-timeline: scroll()')) return;
     let frame = 0;
     const update = () => {
       frame = 0;
-      const vh = window.innerHeight;
-      document.querySelectorAll<HTMLElement>('[data-parallax]').forEach((el) => {
-        const speed = parseFloat(el.dataset.parallax || '0');
-        const rect = el.getBoundingClientRect();
-        if (rect.bottom < -200 || rect.top > vh + 200) return;
-        const offset = Math.round(-(rect.top + rect.height / 2 - vh / 2) * speed);
-        el.style.translate = el.dataset.parallaxAxis === 'x' ? `${offset}px 0` : `0 ${offset}px`;
-      });
-      const max = Math.max(1, root.scrollHeight - root.clientHeight);
-      root.style.setProperty('--scroll-progress', String(Math.min(1, root.scrollTop / max)));
+      const root = document.documentElement;
+      const max = root.scrollHeight - root.clientHeight;
+      el.style.transform = `scaleX(${max > 0 ? Math.min(1, root.scrollTop / max) : 0})`;
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -60,21 +74,12 @@ export default function ScrollEffects() {
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
-
     return () => {
-      io.disconnect();
-      mo.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       cancelAnimationFrame(frame);
     };
   }, [pathname]);
 
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[2px] origin-left bg-accent"
-      style={{ transform: 'scaleX(var(--scroll-progress, 0))' }}
-    />
-  );
+  return <div ref={bar} aria-hidden="true" className="scroll-progress pointer-events-none fixed inset-x-0 top-0 z-[70] h-[2px] bg-accent" />;
 }

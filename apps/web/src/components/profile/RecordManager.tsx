@@ -216,7 +216,11 @@ export default function RecordManager({
     toast(editing ? 'Record updated' : 'Added to your record');
   };
 
+  // One delete at a time: a double tap on "Yes" would send a second one that fails.
+  const [removing, setRemoving] = useState(false);
   const remove = async (id: string) => {
+    if (removing) return;
+    setRemoving(true);
     setError(null);
     try {
       const res = await apiFetch<{ record: ProfileRecord[] }>(`/api/me/record/${id}`, { method: 'DELETE' });
@@ -225,6 +229,7 @@ export default function RecordManager({
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Couldn’t remove that. Try again.');
     } finally {
+      setRemoving(false);
       setConfirming(null);
     }
   };
@@ -248,7 +253,12 @@ export default function RecordManager({
             confirming === r.id ? (
               <span className="flex items-center gap-1 text-xs">
                 <span className="font-semibold text-ink/80">Remove?</span>
-                <button type="button" onClick={() => void remove(r.id)} className="rounded-lg px-2 py-1 font-semibold text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/10">
+                <button
+                  type="button"
+                  onClick={() => void remove(r.id)}
+                  disabled={removing}
+                  className="rounded-lg px-2 py-1 font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-60 dark:text-brand-300 dark:hover:bg-brand-500/10"
+                >
                   Yes
                 </button>
                 <button type="button" onClick={() => setConfirming(null)} className="rounded-lg px-2 py-1 font-semibold text-ink/70 hover:bg-ink/5">

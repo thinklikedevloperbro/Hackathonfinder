@@ -176,23 +176,37 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
   const [zone, setZone] = useState('UTC');
   const size = useSize();
   const w = WIDTHS[size];
+  const board = useRef<HTMLElement>(null);
+  // The board only ticks and flips while it is on screen. Its flaps change the page many times a
+  // second, which would otherwise keep the browser busy (and scrolling less smooth) further down the page.
+  const [onScreen, setOnScreen] = useState(true);
+
+  useEffect(() => setZone(localZone()), []);
 
   useEffect(() => {
-    setZone(localZone());
+    const el = board.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!onScreen) return;
     setNow(Date.now());
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
-  }, []);
+  }, [onScreen]);
 
   const upcoming = departures.filter((d) => Date.parse(d.deadline) > now);
   const pages = Math.max(1, Math.ceil(upcoming.length / ROWS));
 
   useEffect(() => {
-    if (pages < 2 || reducedMotion()) return;
+    if (pages < 2 || !onScreen || reducedMotion()) return;
     // Holds the page while the visitor has paused animations (MotionToggle).
     const id = setInterval(() => document.documentElement.dataset.motion !== 'paused' && setPage((p) => (p + 1) % pages), PAGE_MS);
     return () => clearInterval(id);
-  }, [pages]);
+  }, [pages, onScreen]);
 
   if (!upcoming.length) return null;
 
@@ -204,7 +218,7 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
   const col = (n: number) => ({ width: `calc(${n} * var(--flap-w) - 2px)` });
 
   return (
-    <section aria-label="Next hackathon deadlines" className="departures">
+    <section ref={board} aria-label="Next hackathon deadlines" className="departures">
       <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3 sm:px-6">
         <p className="flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#fbbf24] sm:text-xs">
           <span className="inline-block h-2 w-2 rounded-full bg-[#fbbf24]" aria-hidden="true" />

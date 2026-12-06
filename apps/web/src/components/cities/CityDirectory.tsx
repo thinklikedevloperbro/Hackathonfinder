@@ -48,7 +48,7 @@ function CityCard({ row, following, onToggle }: { row: CityRow; following: boole
       {/* The city's station signboard. */}
       <div className="flex items-start justify-between gap-3">
         <h3 className="min-w-0 flex-1">
-          <Link href={href} className="block rounded-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent">
+          <Link href={href} className="hit-pad block rounded-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent">
             <StationBoard en={city.name} size="sm" />
           </Link>
         </h3>

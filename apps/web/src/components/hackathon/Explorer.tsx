@@ -472,7 +472,8 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
               id="explore-sort"
               value={filters.sort}
               onChange={(e) => set({ sort: e.target.value as Filters['sort'] })}
-              className="input h-11 w-auto flex-1 sm:flex-none"
+              // min-w-0: a narrow phone would otherwise widen the page to fit the longest option.
+              className="input h-11 w-auto min-w-0 flex-1 sm:flex-none"
             >
               {SORT_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>

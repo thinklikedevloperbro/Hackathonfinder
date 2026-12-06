@@ -9,6 +9,7 @@ import Avatar from '@/components/Avatar';
 import { useUnreadMessages } from '@/components/messages/useChat';
 import { NOTIFICATION_ICONS, useMarkRead, useNotificationBell, whenLabel } from '@/components/profile/notificationParts';
 import { isAdminAccessEmail } from '@/lib/adminAccess';
+import { useAuthStatus } from '@/lib/useAuthStatus';
 import { cn } from '@/lib/cn';
 import { withNext } from './authUtils';
 
@@ -20,7 +21,7 @@ const DEFAULT_ICON_BTN =
 
 const PANEL = 'hf-dd-in z-50 rounded-lg border border-line bg-card text-ink shadow-lift';
 
-/** Closes a dropdown on a click outside, on Escape, and when the page changes. */
+/** Closes a dropdown on a click outside, on a link inside it, on Escape, and when the page changes. */
 function useDismiss(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -28,7 +29,9 @@ function useDismiss(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const onClick = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) close();
+      // A link to the page already open ("See all" on /notifications) doesn't change the path.
+      const target = e.target as Element;
+      if (!ref.current?.contains(target) || target.closest('a')) close();
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     document.addEventListener('click', onClick);
@@ -253,7 +256,7 @@ export function AccountMenu() {
  * "Sign in" button when not. Holds its width while the session loads.
  */
 export function NavAccount({ iconClassName = DEFAULT_ICON_BTN }: { iconClassName?: string }) {
-  const { status } = useSession();
+  const status = useAuthStatus();
   const pathname = usePathname();
   if (status === 'loading') return <span className="hidden h-8 w-16 rounded-lg bg-ink/[0.05] sm:inline-flex" aria-hidden="true" />;
   if (status === 'unauthenticated') {
