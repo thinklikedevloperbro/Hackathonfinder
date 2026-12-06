@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  CITIES,
   cityName,
   eligibilityLabel,
   eventPoint,
@@ -126,6 +127,8 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
   const similar = similarTo(h, items);
   const location = h.mode === 'online' ? 'Online' : `${h.venue ?? cityName(h.city, h.cityName)}${h.mode === 'hybrid' ? ' (hybrid)' : ''}`;
   const point = eventPoint(h);
+  // Events also come from towns without a city page (e.g. Tekanpur): no /cities link or city discussions there.
+  const listedCity = h.mode !== 'online' && CITIES.some((c) => c.slug === h.city) ? h.city : undefined;
   const destination = h.lat !== undefined && h.lng !== undefined ? `${h.lat},${h.lng}` : h.venue ?? cityName(h.city, h.cityName);
 
   const facts = [
@@ -147,7 +150,7 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
     eventJsonLd(h),
     breadcrumbJsonLd([
       isTechEvent(h.type) ? { name: 'Events', path: '/events' } : { name: 'Hackathons', path: '/hackathons' },
-      ...(h.city && h.mode !== 'online' ? [{ name: cityName(h.city, h.cityName), path: `/cities/${h.city}` }] : []),
+      ...(listedCity ? [{ name: cityName(listedCity, h.cityName), path: `/cities/${listedCity}` }] : []),
       { name: h.title, path: `/hackathons/${h.slug}` },
     ]),
   ];
@@ -345,7 +348,7 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
                 </ul>
               </div>
 
-              <LatestDiscussions hackathonSlug={h.slug} city={h.city} limit={3} title="Talk about this event" className="mt-8" />
+              <LatestDiscussions hackathonSlug={h.slug} city={listedCity} limit={3} title="Talk about this event" className="mt-8" />
             </div>
 
             {/* Sidebar */}

@@ -48,34 +48,37 @@ export default function ConsentBanner() {
 
   return (
     // The strip spans the screen but only the card takes clicks; the page either side of it stays usable.
+    // z-[44]: above the bottom bars (z-40), below the phone menu (z-45), filter drawers (z-60) and dialogs,
+    // so a panel the visitor opens is never half hidden behind it.
     <div
       role="region"
       aria-label="Analytics consent"
-      className="pointer-events-none fixed inset-x-0 bottom-[var(--hf-dock,0px)] z-[70] px-3 pb-3 sm:px-4 sm:pb-4 lg:bottom-0"
+      className="pointer-events-none fixed inset-x-0 bottom-[var(--hf-dock,0px)] z-[44] px-3 pb-3 sm:px-4 sm:pb-4 lg:bottom-0"
     >
-      <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-4 rounded-md border-2 border-ink/15 bg-card p-4 text-ink shadow-lift sm:flex-row sm:items-center sm:p-5">
+      {/* Compact on phones: it was taller than half the screen there, covering the page, the menu and the filters. */}
+      <div className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-3 rounded-md border-2 border-ink/15 bg-card p-4 text-ink shadow-lift sm:flex-row sm:items-center sm:gap-4 sm:p-5">
         <div className="min-w-0 flex-1">
-          <p className="eyebrow mb-2">Your choice</p>
-          <p className="font-display text-[19px] font-bold uppercase leading-tight tracking-[0.02em]">
+          <p className="eyebrow mb-2 hidden sm:inline-flex">Your choice</p>
+          <p className="font-display text-base font-bold uppercase leading-tight tracking-[0.02em] sm:text-[19px]">
             Help us improve the station?
           </p>
-          <p className="mt-1.5 text-sm leading-6 text-muted">
-            We use Google Analytics and PostHog to see which pages and hackathons are useful. With PostHog we also record replayable sessions; all form fields are masked. They set cookies and share your visit with us and our analytics providers. You can
-            change this anytime in the footer.{' '}
+          <p className="mt-1 text-[13px] leading-5 text-muted sm:mt-1.5 sm:text-sm sm:leading-6">
+            We use Google Analytics and PostHog to see which pages and hackathons are useful, and PostHog records replayable sessions with every form field
+            masked. They set cookies and share your visit with these providers. Change this anytime in the footer.{' '}
             <Link href="/privacy" className="font-medium text-ink underline decoration-board decoration-2 underline-offset-2 hover:text-accent">
               Privacy policy
             </Link>
           </p>
         </div>
-        <div className="flex shrink-0 flex-col gap-2 sm:w-[190px]">
-          <button type="button" className="btn btn-primary w-full" onClick={() => choose('granted')}>
+        <div className="flex shrink-0 flex-wrap gap-2 sm:w-[190px] sm:flex-col sm:flex-nowrap">
+          <button type="button" className="btn btn-primary flex-[3] px-3 sm:w-full sm:flex-none" onClick={() => choose('granted')}>
             Accept analytics
           </button>
-          <button type="button" className="btn btn-secondary w-full" onClick={() => choose('denied')}>
+          <button type="button" className="btn btn-secondary flex-[2] px-3 sm:w-full sm:flex-none" onClick={() => choose('denied')}>
             Decline
           </button>
           {choice && (
-            <button type="button" className="btn btn-ghost w-full" onClick={() => setOpen(false)}>
+            <button type="button" className="btn btn-ghost basis-full sm:w-full" onClick={() => setOpen(false)}>
               Close
             </button>
           )}

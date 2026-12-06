@@ -71,6 +71,9 @@ const Flap = memo(function Flap({ char, delay, drum }: { char: string; delay: nu
 
   const { current, previous, flip, last } = state;
   const ms = last ? LAND_MS : STEP_MS;
+  // Once the final flap has landed, drop the moving halves: kept on screen with their end transform,
+  // each one stayed a separate compositing layer (the countdown's seconds flip every second).
+  const landed = () => setState((s) => (s.flip === flip && s.last ? { ...s, previous: s.current, flip: 0 } : s));
   return (
     <span className="flap" aria-hidden="true">
       <span className="flap-half flap-top">
@@ -84,7 +87,7 @@ const Flap = memo(function Flap({ char, delay, drum }: { char: string; delay: nu
           <span className="flap-half flap-top flap-fall">
             <span>{previous}</span>
           </span>
-          <span className="flap-half flap-bottom flap-land">
+          <span className="flap-half flap-bottom flap-land" onAnimationEnd={last ? landed : undefined}>
             <span>{current}</span>
           </span>
         </span>
@@ -250,13 +253,14 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
           )}
           {w.status && <span>Status</span>}
         </div>
-        <ul className="space-y-[6px]">
+        {/* Rows touch, with the spacing inside each link: same look, but a 28px tap target instead of 22px. */}
+        <ul>
           {rows.map((d, i) => {
             const ms = Date.parse(d.deadline) - now;
             const st = status(ms);
             return (
               <li key={i}>
-                <Link href={`/hackathons/${d.slug}`} prefetch={false} className="departures-grid group flex items-center rounded-md py-0.5 transition-colors hover:bg-white/[0.05]">
+                <Link href={`/hackathons/${d.slug}`} prefetch={false} className="departures-grid group flex items-center rounded-md py-[5px] transition-colors hover:bg-white/[0.05]">
                   <span className="sr-only">
                     {d.title}, {d.gate}, registration closes {spoken(ms)}
                   </span>
@@ -299,7 +303,7 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
             ))}
           </div>
         </div>
-        <Link href="/hackathons" className="shrink-0 text-white/70 transition-colors hover:text-white">
+        <Link href="/hackathons" className="-my-2 shrink-0 py-2 text-white/70 transition-colors hover:text-white">
           All departures →
         </Link>
       </div>

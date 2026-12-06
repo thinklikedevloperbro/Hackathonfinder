@@ -64,11 +64,11 @@ export default function CalendarView({ items, nowIso }: { items: HackathonView[]
   return (
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 sm:justify-start">
           <button type="button" onClick={() => shift(-1)} className="btn-secondary h-10 w-10 p-0" aria-label="Previous month">
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <h2 className="min-w-[200px] text-center text-2xl font-bold" aria-live="polite">
+          <h2 className="min-w-0 flex-1 text-center text-2xl font-bold sm:min-w-[200px] sm:flex-none" aria-live="polite">
             {MONTHS[month]} {year}
           </h2>
           <button type="button" onClick={() => shift(1)} className="btn-secondary h-10 w-10 p-0" aria-label="Next month">

@@ -435,13 +435,17 @@
   background: rgba(0, 0, 0, 0.9);
   z-index: 5;
 }
+/*
+ * backface-visibility lives on the moving halves only. On every resting half it gave the browser a
+ * compositing layer per half (264 on a phone, plus ~250 more for whatever overlapped them), and the
+ * homepage dropped frames all the way down while scrolling.
+ */
 .flap-half {
   position: absolute;
   left: 0;
   right: 0;
   height: 50%;
   overflow: hidden;
-  backface-visibility: hidden;
 }
 .flap-top {
   top: 0;
@@ -468,6 +472,10 @@
  * A change: the old top half falls (darkening as it turns away from the light), then the
  * new bottom half lands. --flap-ms is short while riffling and longer for the final flap.
  */
+.flap-fall,
+.flap-land {
+  backface-visibility: hidden;
+}
 .flap-fall {
   z-index: 3;
   transform-origin: bottom;
