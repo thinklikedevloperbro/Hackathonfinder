@@ -377,8 +377,127 @@
 
 /* "Pause animations" (MotionToggle): the ticker and the live dot hold still. */
 [data-motion='paused'] [class*='animate-marquee'],
-[data-motion='paused'] .hero-ping {
+[data-motion='paused'] .hero-ping,
+[data-motion='paused'] .hf-xmas-bulb,
+[data-motion='paused'] .hf-fairy-dot,
+[data-motion='paused'] .hf-santa-flight,
+[data-motion='paused'] .hf-santa-float,
+[data-motion='paused'] .hf-reindeer-stride,
+[data-motion='paused'] .hf-star-glow {
   animation-play-state: paused !important;
+}
+
+/* ---------- Christmas seasonal lights (GPU-friendly opacity & scale only) ---------- */
+@keyframes hf-bulb-twinkle {
+  0%, 100% {
+    opacity: var(--bulb-base, 0.9);
+    filter: brightness(1);
+  }
+  45% {
+    opacity: calc(var(--bulb-base, 0.9) * 0.62);
+    filter: brightness(0.84);
+  }
+  70% {
+    opacity: 1;
+    filter: brightness(1.12);
+  }
+}
+.hf-xmas-bulb {
+  animation: hf-bulb-twinkle var(--twinkle-dur, 3.2s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+@keyframes hf-fairy-twinkle {
+  0%, 100% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 0.48;
+    transform: translate(-50%, -50%) scale(0.82);
+  }
+}
+.hf-fairy-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fffdf2 18%, #ffda66 55%, rgba(255, 198, 41, 0) 100%);
+  box-shadow:
+    0 0 10px 2.5px rgba(255, 206, 70, 0.78),
+    0 0 20px 5px rgba(255, 158, 30, 0.34);
+  animation: hf-fairy-twinkle var(--fairy-dur, 2.8s) ease-in-out var(--fairy-delay, 0s) infinite;
+}
+
+@keyframes hf-santa-flight {
+  0% {
+    transform: translate3d(104vw, 0, 0);
+  }
+  100% {
+    transform: translate3d(-380px, 0, 0);
+  }
+}
+.hf-santa-flight {
+  will-change: transform;
+  animation: hf-santa-flight 24s linear infinite;
+}
+@media (max-width: 1023px) {
+  .hf-santa-flight {
+    animation-duration: 18s;
+  }
+}
+
+@keyframes hf-santa-float {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-0.8deg);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0) rotate(1.1deg);
+  }
+}
+.hf-santa-float {
+  will-change: transform;
+  animation: hf-santa-float 3.6s ease-in-out infinite;
+}
+
+@keyframes hf-reindeer-stride {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.4px) rotate(-2.5deg);
+  }
+}
+.hf-reindeer-stride {
+  transform-origin: center;
+  animation: hf-reindeer-stride 0.65s ease-in-out var(--stride-delay, 0s) infinite;
+}
+
+@keyframes hf-star-glow {
+  0%, 100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+.hf-star-glow {
+  transform-origin: 102px 21px;
+  animation: hf-star-glow 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hf-xmas-bulb,
+  .hf-fairy-dot,
+  .hf-santa-float,
+  .hf-reindeer-stride,
+  .hf-star-glow {
+    animation: none !important;
+  }
+  .hf-santa-flight {
+    animation: none !important;
+    transform: translate3d(56vw, 0, 0);
+  }
 }
 
 /* Platform number: a black square with a yellow numeral. */

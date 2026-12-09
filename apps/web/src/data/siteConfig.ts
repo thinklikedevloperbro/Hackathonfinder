@@ -32,13 +32,14 @@ export const siteConfig = {
     website: 'https://the-open-box.vercel.app/',
   },
   social: {
-    instagram: 'https://www.instagram.com/dev.by.rohit/',
+    instagram: 'https://www.instagram.com/hackathonfinder.in?utm_source=ig_web_button_share_sheet&jplx=ZDNlZDc0MzIxNw==',
+    twitter: 'https://x.com/hackathonfinder',
     linkedin: 'https://www.linkedin.com/in/rohit-jadhav94/',
     github: 'https://github.com/rohit94r',
     facebook: '',
     telegram: '',
-    whatsapp: 'https://chat.whatsapp.com/DrKUp0GtWx9JLmAyX57rNX',
-    discord: '',
+    whatsapp: 'https://chat.whatsapp.com/ICAolRSHS1uFcAOYTTv1bd',
+    discord: 'https://discord.gg/NTgsH3xJC',
   },
   /** WhatsApp group per city slug. Cities without one show as "starting soon". */
   cityGroups: {} as Record<string, string>,

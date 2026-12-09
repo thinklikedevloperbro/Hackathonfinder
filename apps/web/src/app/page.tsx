@@ -11,6 +11,11 @@ import HomeSearch, { type CityOption } from '@/components/home/HomeSearch';
 import DiscoveryTabs, { type DiscoveryTab } from '@/components/home/DiscoveryTabs';
 import DeparturesBoard, { type Departure } from '@/components/home/DeparturesBoard';
 import MotionToggle from '@/components/home/MotionToggle';
+import ChristmasSnowfall from '@/components/christmas/ChristmasSnowfall';
+import ChristmasHangingSign from '@/components/christmas/ChristmasHangingSign';
+import HeadlineLights from '@/components/christmas/HeadlineLights';
+import HeroWinterGround from '@/components/christmas/HeroWinterGround';
+import { HeroSnowStage } from '@/components/christmas/HeroSnowContext';
 import { PlatformSign, StationBoard } from '@/components/junction/Signs';
 import { PHOTOS } from '@/components/landing/photos';
 import Money from '@/components/Money';
@@ -200,21 +205,38 @@ export default async function HomePage() {
       {open.length > 0 && <JsonLd data={itemListJsonLd('Upcoming hackathons', open)} />}
       <JsonLd data={faqJsonLd(HOME_FAQ)} />
       <Navbar />
+      <ChristmasSnowfall />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {/* Hero: the station at night (data-theme flips the colour tokens inside it). */}
         <section data-theme="dark" className="relative isolate overflow-hidden bg-surface text-ink">
+          <HeroSnowStage>
+            {/* Subtle winter night sky depth & minimal top-left evergreen canopy sprig */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 80% 45% at 50% 0%, rgba(145, 185, 235, 0.06) 0%, rgba(14, 13, 11, 0) 70%)',
+            }}
+          />
+          <svg
+            aria-hidden="true"
+            width="136"
+            height="72"
+            viewBox="0 0 136 72"
+            className="pointer-events-none absolute left-0 top-0 z-[2] hidden opacity-85 lg:block"
+            fill="none"
+          >
+            <path d="M -4 14 C 24 10, 56 16, 88 8" stroke="#153927" strokeWidth="4" strokeLinecap="round" />
+            <path d="M -4 26 C 18 24, 38 28, 58 22" stroke="#1b4832" strokeWidth="3.5" strokeLinecap="round" />
+            <path d="M 8 4 C 22 6, 44 10, 74 4" stroke="#e4effb" strokeWidth="1.8" strokeLinecap="round" strokeOpacity="0.55" />
+            <circle cx="24" cy="15" r="2.6" fill="#c8261d" />
+            <circle cx="52" cy="13" r="2.3" fill="#c8261d" />
+          </svg>
 
-          <div className="container-page relative pt-6 sm:pt-16">
-            {/* The station's own board, hanging from the canopy on wide screens. */}
-            <div className="pointer-events-none absolute right-8 top-0 hidden xl:block" aria-hidden="true">
-              <div className="flex flex-col items-center">
-                <div className="flex w-[260px] justify-between px-10">
-                  <span className="h-12 w-[3px] bg-gradient-to-b from-[#4a443b] to-[#9c9486]" />
-                  <span className="h-12 w-[3px] bg-gradient-to-b from-[#4a443b] to-[#9c9486]" />
-                </div>
-                <StationBoard en="Hackathon Jn." code="HFJN" note={`${open.length} open now`} size="lg" />
-              </div>
-            </div>
+          <div className="container-page relative z-10 pt-6 sm:pt-16">
+            {/* The station's own board, hanging from the canopy with seasonal snow & fairy lights. */}
+            <ChristmasHangingSign openCount={open.length} />
 
             <div className="max-w-4xl">
               {open.length > 0 && (
@@ -234,10 +256,12 @@ export default async function HomePage() {
               )}
 
               {/* Each line balances on its own, so a narrow screen never strands "you." on a line. */}
-              <h1 className="text-[3.3rem] leading-[0.86] tracking-[-0.01em] min-[400px]:text-[3.8rem] sm:text-[5.4rem] lg:text-[6.4rem]">
-                <span className="block text-balance">Find hackathons</span>
-                <span className="block text-balance text-board">online and near you.</span>
-              </h1>
+              <HeadlineLights>
+                <h1 className="text-[3.3rem] leading-[0.86] tracking-[-0.01em] min-[400px]:text-[3.8rem] sm:text-[5.4rem] lg:text-[6.4rem]">
+                  <span className="block text-balance">Find hackathons</span>
+                  <span className="block text-balance text-board">online and near you.</span>
+                </h1>
+              </HeadlineLights>
               <p className="mt-4 max-w-2xl text-base leading-6 text-ink/70 sm:mt-6 sm:text-lg sm:leading-8">
                 Find hackathons online and near you: open events from Devpost, MLH, Devfolio, Unstop and more, checked twice a day and linked to the official registration page.
               </p>
@@ -256,7 +280,7 @@ export default async function HomePage() {
           </div>
 
           {/* Station information board. */}
-          <div className="container-page relative pb-12 pt-10 sm:pb-14">
+          <div className="container-page relative z-10 pb-24 pt-10 sm:pb-28">
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-ink/15 bg-ink/15 lg:grid-cols-4">
               {stats.map((s) => (
                 <div key={s.label} className="bg-surface px-5 py-4">
@@ -270,7 +294,9 @@ export default async function HomePage() {
               Amounts in another currency are converted at the day&rsquo;s European Central Bank rate, so they are estimates.
             </p>
           </div>
-          <div className="platform-edge" aria-hidden="true" />
+          <HeroWinterGround />
+          <div className="platform-edge relative z-10" aria-hidden="true" />
+          </HeroSnowStage>
         </section>
 
         {/* PF 1: Featured */}

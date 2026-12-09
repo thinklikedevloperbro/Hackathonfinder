@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { localZone, stationClock } from '@/lib/clock';
 import { cn } from '@/lib/cn';
+import DeparturesSnowOverlay from '@/components/christmas/DeparturesSnowOverlay';
 
 export interface Departure {
   slug: string;
@@ -221,7 +222,8 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
   const col = (n: number) => ({ width: `calc(${n} * var(--flap-w) - 2px)` });
 
   return (
-    <section ref={board} aria-label="Next hackathon deadlines" className="departures">
+    <section ref={board} aria-label="Next hackathon deadlines" className="departures relative">
+      <DeparturesSnowOverlay />
       <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3 sm:px-6">
         <p className="flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#fbbf24] sm:text-xs">
           <span className="inline-block h-2 w-2 rounded-full bg-[#fbbf24]" aria-hidden="true" />

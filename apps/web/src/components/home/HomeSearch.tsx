@@ -9,6 +9,7 @@ import { parseSmartQuery } from '@/lib/smartSearch';
 import { NEAR_ME_FILTERS, toQueryString } from '@/lib/filters';
 import { useMyLocation } from '@/lib/useMyLocation';
 import { cn } from '@/lib/cn';
+import ContainerSnowCap from '@/components/christmas/ContainerSnowCap';
 
 /** The Location select's value while "near me" is on. */
 const NEAR = 'near';
@@ -82,7 +83,7 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
   return (
     <div>
       {/* The enquiry counter. */}
-      <p className="mb-2 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-board" aria-hidden="true">
+      <p className="mb-4 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-board" aria-hidden="true">
         <span className="rounded-[3px] bg-board px-1.5 py-0.5 font-bold text-navy">i</span>
         Enquiry
       </p>
@@ -90,8 +91,9 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
         role="search"
         aria-label="Search hackathons"
         onSubmit={submit}
-        className="rounded-lg border-2 border-ink/80 bg-card p-2 shadow-[5px_5px_0_0_rgb(255_198_41)]"
+        className="relative rounded-lg border-2 border-ink/80 bg-card p-2 shadow-[5px_5px_0_0_rgb(255_198_41)]"
       >
+        <ContainerSnowCap id="searchbar" thickness="md" />
         <div className="flex flex-col gap-2 lg:flex-row lg:items-stretch">
           <label className="relative flex min-w-0 flex-1 items-center">
             <span className="sr-only">Search hackathons or technologies</span>
