@@ -73,6 +73,10 @@ function HangingChain({ side }: { side: 'left' | 'right' }) {
  * Wrap-around fairy lights (left edge, draped bottom swags, right edge) with warm glow halos,
  * matching the reference sign's warm amber glow.
  */
+/** The grid the wire path and WRAP_BULBS are drawn on (the board's design size). */
+const WIRE_W = 260;
+const WIRE_H = 96;
+
 const WRAP_BULBS = [
   // Left edge descending
   { x: -1, y: 18, delay: '0.2s', dur: '2.7s' },
@@ -464,7 +468,7 @@ export default function ChristmasHangingSign({ openCount }: { openCount: number 
 
   return (
     <div
-      className="pointer-events-none absolute -top-1.5 right-3 origin-top-right scale-[0.4] select-none sm:right-6 sm:top-0 sm:scale-[0.6] lg:scale-[0.82] xl:right-8 xl:scale-100"
+      className="pointer-events-none absolute -top-3 right-3 origin-top-right scale-[0.4] select-none sm:-top-2 sm:right-6 sm:scale-50 xl:right-8 xl:top-0 xl:scale-100"
       aria-hidden="true"
     >
       <div
@@ -487,11 +491,14 @@ export default function ChristmasHangingSign({ openCount }: { openCount: number 
             size="lg"
           />
 
-          {/* Wrap-around fairy-light wire along left, bottom swags, and right edges */}
+          {/* Wrap-around fairy-light wire along left, bottom swags, and right edges. The wire and
+              bulbs are drawn on a WIRE_W x WIRE_H grid and stretched to the measured board, so they
+              stay on its edges instead of crossing the lettering when the board is wider. */}
           <svg
             width={boardSize.w}
             height={boardSize.h}
-            viewBox={`0 0 ${boardSize.w} ${boardSize.h}`}
+            viewBox={`0 0 ${WIRE_W} ${WIRE_H}`}
+            preserveAspectRatio="none"
             className="pointer-events-none absolute inset-0 overflow-visible"
             fill="none"
           >
@@ -500,6 +507,7 @@ export default function ChristmasHangingSign({ openCount }: { openCount: number 
               stroke="#3b2f22"
               strokeWidth="1.5"
               strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
             />
           </svg>
 
@@ -510,8 +518,8 @@ export default function ChristmasHangingSign({ openCount }: { openCount: number 
               className="hf-fairy-dot pointer-events-none absolute"
               style={
                 {
-                  left: `${b.x}px`,
-                  top: `${b.y}px`,
+                  left: `${(b.x / WIRE_W) * 100}%`,
+                  top: `${(b.y / WIRE_H) * 100}%`,
                   width: b.subtle ? '4px' : '7px',
                   height: b.subtle ? '4px' : '7px',
                   opacity: b.subtle ? 0.65 : undefined,

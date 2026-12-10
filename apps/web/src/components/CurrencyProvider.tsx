@@ -5,11 +5,20 @@ import {
   CURRENCY_KEY,
   convert,
   countryFromLanguages,
+  countryFromTimeZone,
   currencyForCountry,
   formatCurrency,
   roundNice,
   type Rates,
 } from '@/lib/currency';
+
+function browserTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
+  } catch {
+    return null;
+  }
+}
 
 interface FormatOptions {
   compact?: boolean;
@@ -56,7 +65,8 @@ export default function CurrencyProvider({ children }: { children: React.ReactNo
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { country: string | null; rates: Rates | null } | null) => {
         if (cancelled || !data) return;
-        const country = data.country ?? countryFromLanguages(navigator.languages ?? [navigator.language]);
+        // The host's geo header first, then the device's time zone, then the browser's language.
+        const country = data.country ?? countryFromTimeZone(browserTimeZone()) ?? countryFromLanguages(navigator.languages ?? [navigator.language]);
         setRates(data.rates);
         setDetected(currencyForCountry(country, data.rates));
       })

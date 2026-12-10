@@ -71,7 +71,8 @@ function Buttons({
 
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* Side by side only when each button has room for its label on one line. */}
+      <div className="flex flex-wrap gap-3">
         {providers.map((p) => (
           <button
             key={p.id}
@@ -82,7 +83,7 @@ function Buttons({
               void signIn(p.id, { callbackUrl }).catch(() => setBusy(null));
             }}
             disabled={busy !== null}
-            className="btn-secondary w-full py-2.5 text-sm"
+            className="btn-secondary min-w-0 flex-1 basis-60 py-2.5 text-sm"
           >
             <ProviderIcon id={p.id} />
             {busy === p.id ? 'Opening…' : `${verb} with ${providerLabel(p.id, p.name)}`}

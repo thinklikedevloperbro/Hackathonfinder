@@ -172,7 +172,7 @@ function useSize(): Size {
  * live countdowns, a page flip every few seconds and an announcement ticker.
  * Every row links to its event.
  */
-export default function DeparturesBoard({ departures, nowIso }: { departures: Departure[]; nowIso: string }) {
+export default function DeparturesBoard({ departures, nowIso, seasonal = false }: { departures: Departure[]; nowIso: string; seasonal?: boolean }) {
   // The first render uses the server's clock so it matches the HTML; then it ticks live.
   const [now, setNow] = useState(() => Date.parse(nowIso));
   const [page, setPage] = useState(0);
@@ -223,7 +223,7 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
 
   return (
     <section ref={board} aria-label="Next hackathon deadlines" className="departures relative">
-      <DeparturesSnowOverlay />
+      {seasonal && <DeparturesSnowOverlay />}
       <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3 sm:px-6">
         <p className="flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#fbbf24] sm:text-xs">
           <span className="inline-block h-2 w-2 rounded-full bg-[#fbbf24]" aria-hidden="true" />

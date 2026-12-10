@@ -7,6 +7,8 @@ import CopyrightYear from './CopyrightYear';
 import CurrencyPicker from './CurrencyPicker';
 import { activeSocials, siteConfig } from '@/data/siteConfig';
 import FooterChristmasScene from '@/components/christmas/FooterChristmasScene';
+import { cn } from '@/lib/cn';
+import { getSiteTheme } from '@/server/siteTheme';
 
 const COLUMNS = [
   {
@@ -118,12 +120,14 @@ const SOCIALS = activeSocials<{ id: SocialId; href: string; label: string }>([
   { id: 'telegram', href: siteConfig.social.telegram, label: 'Telegram' },
 ]);
 
-export default function Footer() {
+export default async function Footer() {
+  // The tree, sleigh and snow only show in the Christmas theme (switched in /admin/settings).
+  const christmas = (await getSiteTheme()) === 'christmas';
   return (
     // End of the line: a dark band under the canopy, with the track running across the top.
-    <footer data-theme="dark" className="relative overflow-hidden bg-surface text-ink">
+    <footer data-theme="dark" className={cn('relative bg-surface text-ink', christmas && 'overflow-hidden')}>
       <div className="rail-track relative z-10 opacity-80" aria-hidden="true" />
-      <FooterChristmasScene />
+      {christmas && <FooterChristmasScene />}
       <div className="container-page relative z-10 grid gap-10 pb-12 pt-12 lg:grid-cols-[1.1fr_3fr]">
         <div className="space-y-5">
           <Logo size="lg" mark />
@@ -166,10 +170,11 @@ export default function Footer() {
                 </span>
                 {col.title}
               </h3>
-              <ul className="space-y-2">
+              <ul className="space-y-1">
                 {col.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-sm text-muted transition-colors hover:text-board">
+                    {/* py-1 gives each link a comfortable tap height on phones. */}
+                    <Link href={link.href} className="inline-block py-1 text-sm text-muted transition-colors hover:text-board">
                       {link.label}
                     </Link>
                   </li>
@@ -181,8 +186,18 @@ export default function Footer() {
       </div>
 
       <div className="relative z-10 border-t border-line">
-        <div className="container-page flex flex-col gap-3 pb-10 pt-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:pb-11 lg:pr-48 2xl:pr-0">
-          <p>
+        {/* Text above, controls below, side by side once both fit on one line. In the Christmas
+            theme the right padding keeps them clear of the tree in the corner, and the bottom
+            padding leaves room for the snow. */}
+        <div
+          className={cn(
+            'container-page flex flex-col gap-3 text-xs text-muted',
+            christmas
+              ? 'pb-10 pt-5 sm:pb-11 sm:pr-40 lg:pr-48 xl:flex-row xl:items-center xl:justify-between xl:gap-10 2xl:pr-0'
+              : 'py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10'
+          )}
+        >
+          <p className="min-w-0">
             © <CopyrightYear initial={new Date().getFullYear()} /> {siteConfig.domain}. Founded by{' '}
             <Link href="/about#founder" className="underline-offset-2 hover:text-ink hover:underline">
               {siteConfig.founder.name}
@@ -197,8 +212,8 @@ export default function Footer() {
             </Link>
             . We link to official organizer pages; always check details before you register.
           </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <ConsentSettingsLink className="underline-offset-2 transition-colors hover:text-ink hover:underline" />
+          <div className={cn('flex flex-wrap items-center gap-x-5 gap-y-2', christmas ? 'pr-24 sm:pr-0 xl:shrink-0' : 'lg:shrink-0')}>
+            <ConsentSettingsLink className="py-1 underline-offset-2 transition-colors hover:text-ink hover:underline" />
             <CurrencyPicker />
             <div className="flex items-center gap-2">
               <span className="font-mono uppercase tracking-[0.14em]">Day / night</span>

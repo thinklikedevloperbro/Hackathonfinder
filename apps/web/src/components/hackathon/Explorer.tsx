@@ -256,6 +256,9 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
               ))}
             </div>
           </>
+        ) : needsLocation ? (
+          // The prompt at the top of the results already asks for it; one place is enough.
+          <p className="text-sm leading-6 text-muted">Share your location or pick your city in the box at the top of the results.</p>
         ) : (
           <LocationChooser state={locateState} onLocate={locateNearest} onPickCity={pickCityNearest} />
         )}

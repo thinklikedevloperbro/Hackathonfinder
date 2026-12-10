@@ -11,6 +11,7 @@ import { Conversation, Message } from './chat';
 import { AnalyticsEvent, PageView } from './analytics';
 import { GeoCache } from './geo';
 import { AdminAction } from './audit';
+import { SiteSetting } from './settings';
 
 export * from './Hackathon';
 export * from './User';
@@ -25,6 +26,7 @@ export * from './chat';
 export * from './analytics';
 export * from './geo';
 export * from './audit';
+export * from './settings';
 
 export const ALL_MODELS = [
   User,
@@ -56,4 +58,5 @@ export const ALL_MODELS = [
   AnalyticsEvent,
   GeoCache,
   AdminAction,
+  SiteSetting,
 ];
