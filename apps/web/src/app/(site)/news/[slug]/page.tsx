@@ -115,8 +115,8 @@ export default async function NewsArticlePage(props: { params: Promise<{ slug: s
             <h2 className="mb-6 text-2xl font-bold">Keep reading</h2>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {more.map((p) => (
-                <Link key={p.slug} href={`/news/${p.slug}`} className="group card overflow-hidden transition hover:-translate-y-1 hover:shadow-lift">
-                  <EventArt title={p.title} label={newsCategory(p.category)?.name} className="h-32" />
+                <Link key={p.slug} href={`/news/${p.slug}`} className="hit-pad group card transition hover:-translate-y-1 hover:shadow-lift">
+                  <EventArt title={p.title} label={newsCategory(p.category)?.name} className="h-32 rounded-t-[5px]" />
                   <div className="p-5">
                     <h3 className="text-lg font-bold leading-snug group-hover:underline">{p.title}</h3>
                     <p className="mt-1 text-xs text-ink/60">

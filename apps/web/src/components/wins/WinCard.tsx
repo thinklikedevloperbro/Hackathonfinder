@@ -66,14 +66,14 @@ export default function WinCard({
 
   return (
     <article
-      className={cn('group card relative flex min-w-0 flex-col overflow-hidden transition duration-200 hover:-translate-y-1 hover:shadow-lift', className)}
+      className={cn('group card relative flex min-w-0 flex-col transition duration-200 hover:-translate-y-1 hover:shadow-lift', className)}
     >
       {c.coverUrl ? (
         // Student uploads come from our own storage or Cloudinary, in any size, so a plain img.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={c.coverUrl} alt="" loading="lazy" className="h-32 w-full object-cover" />
+        <img src={c.coverUrl} alt="" loading="lazy" className="h-32 w-full rounded-t-[5px] object-cover" />
       ) : (
-        <EventArt theme={c.theme} title={c.projectName} label={RESULT_LABELS[c.result]} className="h-32" />
+        <EventArt theme={c.theme} title={c.projectName} label={RESULT_LABELS[c.result]} className="h-32 rounded-t-[5px]" />
       )}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -81,7 +81,7 @@ export default function WinCard({
           {isMine && <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">You</span>}
         </div>
         <h3 className="mt-3 break-words font-display text-xl font-bold leading-snug">
-          <Link href={`/wins/${c.slug}`} className="after:absolute after:inset-0 after:content-[''] group-hover:underline">
+          <Link href={`/wins/${c.slug}`} className="after:absolute after:inset-0 after:content-[''] group-hover:underline group-hover:after:-bottom-1">
             {c.projectName}
           </Link>
         </h3>

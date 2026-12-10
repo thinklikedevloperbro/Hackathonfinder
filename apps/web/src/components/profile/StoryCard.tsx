@@ -8,10 +8,10 @@ import { monthYear, type ProfileStory } from './profileTypes';
 /** A winning story on a profile, with its cover photo when it has one. The title link covers the card. */
 export default function StoryCard({ story, mine = false }: { story: ProfileStory; mine?: boolean }) {
   return (
-    <article className="group card relative flex flex-col overflow-hidden transition duration-200 hover:-translate-y-1 hover:shadow-lift">
+    <article className="group card relative flex flex-col transition duration-200 hover:-translate-y-1 hover:shadow-lift">
       {isPhotoUrl(story.coverUrl) && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={story.coverUrl} alt="" className="aspect-[16/9] w-full object-cover" loading="lazy" />
+        <img src={story.coverUrl} alt="" className="aspect-[16/9] w-full rounded-t-[5px] object-cover" loading="lazy" />
       )}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -19,7 +19,7 @@ export default function StoryCard({ story, mine = false }: { story: ProfileStory
           {mine && <span className="rounded bg-ink px-1.5 py-0.5 text-[10px] font-bold uppercase text-surface">You</span>}
         </div>
         <h3 className="mt-3 font-sans text-lg font-bold leading-snug">
-          <Link href={`/wins/${story.slug}`} className="after:absolute after:inset-0 after:content-[''] group-hover:underline">
+          <Link href={`/wins/${story.slug}`} className="after:absolute after:inset-0 after:content-[''] group-hover:underline group-hover:after:-bottom-1">
             {story.projectName}
           </Link>
         </h3>

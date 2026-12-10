@@ -24,9 +24,14 @@
  * Like the rest of our analytics, PostHog never runs on /admin or for browsers that send
  * Do Not Track / Global Privacy Control. Navigating into /admin stops replay; navigating back
  * resumes it.
+ *
+ * The SDK (~125 KB gzipped) is a separate download, fetched only once consent is granted. Imported
+ * statically it shipped with every page to every visitor, and a phone could not respond to taps
+ * until it had arrived. Calls made while it downloads (the first pageview, identify, events) wait
+ * in `waiting` and run once it has started, each re-checking consent at that moment.
  */
 
-import posthog from 'posthog-js';
+import type { PostHog } from 'posthog-js';
 import { browserOptedOut, CONSENT_KEY, isAdminPath } from './visitor';
 
 const TOKEN = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
@@ -40,6 +45,30 @@ let lastPageView: string | null = null;
 
 /** Kept only in memory so re-accepting consent can restart replay without a full reload. */
 let pendingRemoteConfig: unknown;
+
+/** The SDK once downloaded; null before consent. */
+let posthog: PostHog | null = null;
+let download: Promise<PostHog | null> | null = null;
+/** Calls made after consent but before the SDK has started; run (in order) once it has. */
+let waiting: Array<() => void> = [];
+
+function loadSdk(): Promise<PostHog | null> {
+  download ??= import('posthog-js').then(
+    (module) => (posthog = module.default),
+    () => {
+      // Offline or blocked by an extension: allow a retry on the next consent or navigation.
+      download = null;
+      return null;
+    }
+  );
+  return download;
+}
+
+/** Run `fn` now if PostHog is running, or once it has started if the visitor has consented. */
+function whenStarted(fn: () => void): void {
+  if (posthog?.__loaded) return fn();
+  if (TOKEN && typeof window !== 'undefined' && storedConsent() === 'granted' && !shouldSkip() && waiting.length < 50) waiting.push(fn);
+}
 
 function storedConsent(): Consent {
   try {
@@ -59,22 +88,33 @@ function shouldSkip(): boolean {
 }
 
 function canCapture(): boolean {
-  return Boolean(TOKEN && typeof window !== 'undefined' && posthog.__loaded && !shouldSkip() && storedConsent() === 'granted' && posthog.is_capturing());
+  return Boolean(TOKEN && typeof window !== 'undefined' && posthog?.__loaded && !shouldSkip() && storedConsent() === 'granted' && posthog.is_capturing());
 }
 
 function restoreRemoteConfig(): void {
-  if (pendingRemoteConfig === undefined || !posthog.__loaded) return;
+  if (pendingRemoteConfig === undefined || !posthog?.__loaded) return;
   posthog.register({ $session_recording_remote_config: pendingRemoteConfig });
   pendingRemoteConfig = undefined;
 }
 
-/** Called once by instrumentation-client.ts before the app renders. */
+/** Called by instrumentation-client.ts before the app renders, and again whenever consent is given. */
 export function initPostHog(): void {
-  if (typeof window === 'undefined' || !TOKEN || posthog.__loaded || shouldSkip()) return;
-  // Never talk to PostHog before consent, not even for remote config or replay setup.
+  if (typeof window === 'undefined' || !TOKEN || posthog?.__loaded || shouldSkip()) return;
+  // Never talk to PostHog before consent, not even to download the SDK.
   if (storedConsent() !== 'granted') return;
 
-  posthog.init(TOKEN, {
+  void loadSdk().then((sdk) => {
+    // The choice can change, or the visitor can move into /admin, while the SDK downloads.
+    if (!sdk || !TOKEN || sdk.__loaded || shouldSkip() || storedConsent() !== 'granted') return;
+    start(sdk, TOKEN);
+    const queued = waiting;
+    waiting = [];
+    for (const fn of queued) fn();
+  });
+}
+
+function start(sdk: PostHog, token: string): void {
+  sdk.init(token, {
     api_host: HOST,
     defaults: '2026-08-30',
     // We send pageviews ourselves on App Router navigations, and only after consent.
@@ -109,25 +149,28 @@ export function initPostHog(): void {
   });
 
   // A returning visitor who already accepted: start capturing without a second `$opt_in` event.
-  posthog.opt_in_capturing({ captureEventName: false });
+  sdk.opt_in_capturing({ captureEventName: false });
 }
 
 /** Apply an "Accept analytics" choice. Safe to call on every page load. */
 export function enablePostHog(): void {
   if (typeof window === 'undefined' || !TOKEN || shouldSkip()) return;
-  if (!posthog.__loaded) initPostHog();
-  if (!posthog.__loaded) return;
   // A fresh opt-in (including after a withdrawal) deserves a fresh pageview.
   lastPageView = null;
-  restoreRemoteConfig();
-  if (!posthog.is_capturing()) posthog.opt_in_capturing({ captureEventName: false });
-  // Replay starts on opt-in once remote config arrives; this also resumes it after /admin.
-  if (!posthog.sessionRecordingStarted()) posthog.startSessionRecording();
+  initPostHog();
+  whenStarted(() => {
+    if (!posthog || storedConsent() !== 'granted' || shouldSkip()) return;
+    restoreRemoteConfig();
+    if (!posthog.is_capturing()) posthog.opt_in_capturing({ captureEventName: false });
+    // Replay starts on opt-in once remote config arrives; this also resumes it after /admin.
+    if (!posthog.sessionRecordingStarted()) posthog.startSessionRecording();
+  });
 }
 
 /** Apply a "Decline" / withdrawal: stop capturing and remove anything PostHog stored. */
 export function disablePostHog(): void {
-  if (typeof window !== 'undefined' && posthog.__loaded) {
+  waiting = [];
+  if (typeof window !== 'undefined' && posthog?.__loaded) {
     // Keep the replay config in memory only, so re-accepting can restart without a reload.
     if (pendingRemoteConfig === undefined) pendingRemoteConfig = posthog.get_property('$session_recording_remote_config');
     if (posthog.sessionRecordingStarted()) posthog.stopSessionRecording();
@@ -141,10 +184,10 @@ export function disablePostHog(): void {
 export function syncPostHogForPath(path: string): void {
   if (typeof window === 'undefined' || !TOKEN || !path || storedConsent() !== 'granted') return;
   if (shouldSkipPath(path)) {
-    if (posthog.__loaded && posthog.sessionRecordingStarted()) posthog.stopSessionRecording();
+    if (posthog?.__loaded && posthog.sessionRecordingStarted()) posthog.stopSessionRecording();
     return;
   }
-  if (!posthog.__loaded) {
+  if (!posthog?.__loaded) {
     initPostHog();
     return;
   }
@@ -175,28 +218,35 @@ function clearPostHogStorage(): void {
 
 /** One `$pageview` per route (query-string changes are not new pages). */
 export function posthogPageView(path: string): void {
-  if (!canCapture() || !path || lastPageView === path) return;
-  lastPageView = path;
-  posthog.capture('$pageview', {
+  if (typeof window === 'undefined' || !path) return;
+  // Read now: if this waits for the SDK, the visitor may have moved on by the time it runs.
+  const properties = {
     page_path: path,
     page_location: window.location.href,
     page_title: document.title,
     page_referrer: document.referrer || undefined,
+  };
+  whenStarted(() => {
+    if (!canCapture() || lastPageView === path) return;
+    lastPageView = path;
+    posthog!.capture('$pageview', properties);
   });
 }
 
 /** Forward a custom event from lib/analytics.ts `track()` to PostHog. */
 export function capturePostHog(event: string, params: Record<string, Property> = {}): void {
-  if (!canCapture()) return;
   const properties: Record<string, Property> = {};
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) properties[key] = value;
   }
-  posthog.capture(event, properties);
+  whenStarted(() => {
+    if (canCapture()) posthog!.capture(event, properties);
+  });
 }
 
 /** Tie events to the account id when someone signs in. Never sends their email. */
 export function identifyPostHog(id: string, properties: Record<string, string> = {}): void {
-  if (!canCapture()) return;
-  posthog.identify(id, properties);
+  whenStarted(() => {
+    if (canCapture()) posthog!.identify(id, properties);
+  });
 }

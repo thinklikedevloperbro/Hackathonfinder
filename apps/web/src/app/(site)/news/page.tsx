@@ -105,8 +105,8 @@ export default async function NewsPage(props: { searchParams: Promise<Record<str
 
           <div data-reveal-stagger className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {rest.map((post) => (
-              <Link key={post.slug} href={`/news/${post.slug}`} className="group card overflow-hidden transition hover:-translate-y-1 hover:shadow-lift">
-                <EventArt title={post.title} label={newsCategory(post.category)?.name} className="h-40" />
+              <Link key={post.slug} href={`/news/${post.slug}`} className="hit-pad group card transition hover:-translate-y-1 hover:shadow-lift">
+                <EventArt title={post.title} label={newsCategory(post.category)?.name} className="h-40 rounded-t-[5px]" />
                 <div className="p-6">
                   <p className="text-xs text-ink/60">
                     {post.date} · {post.readMinutes} min read
@@ -131,8 +131,8 @@ export default async function NewsPage(props: { searchParams: Promise<Record<str
             />
             <div data-reveal-stagger className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {trendingEvents.map((h) => (
-                <Link key={h.slug} href={`/hackathons/${h.slug}`} className="group card overflow-hidden transition hover:-translate-y-1 hover:shadow-lift">
-                  <EventArt title={h.title} imageUrl={h.imageUrl} label={h.mode === 'online' ? 'Online' : h.city} className="h-40" />
+                <Link key={h.slug} href={`/hackathons/${h.slug}`} className="hit-pad group card transition hover:-translate-y-1 hover:shadow-lift">
+                  <EventArt title={h.title} imageUrl={h.imageUrl} label={h.mode === 'online' ? 'Online' : h.city} className="h-40 rounded-t-[5px]" />
                   <div className="p-6">
                     <p className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-ink/60">
                       <Flame className="h-3.5 w-3.5" />
@@ -159,7 +159,7 @@ export default async function NewsPage(props: { searchParams: Promise<Record<str
           <ul className="grid gap-4 sm:grid-cols-3">
             {trendingNews.map((post) => (
               <li key={post.slug}>
-                <Link href={`/news/${post.slug}`} className="card flex h-full flex-col justify-between p-6 transition hover:-translate-y-1 hover:shadow-lift">
+                <Link href={`/news/${post.slug}`} className="hit-pad card flex h-full flex-col justify-between p-6 transition hover:-translate-y-1 hover:shadow-lift">
                   <div>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-ink/60">
                       <TrendingUp className="h-3.5 w-3.5" />

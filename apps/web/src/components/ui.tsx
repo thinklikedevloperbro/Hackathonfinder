@@ -76,13 +76,13 @@ export function PageHero({
 }) {
   return (
     <section className="hf-hero overflow-hidden border-b border-line">
-      <div className="container-page py-10 sm:py-14">
+      <div className="container-page py-8 sm:py-14">
         {eyebrow && <p className="eyebrow mb-4">{eyebrow}</p>}
         <h1 className="max-w-4xl text-[2.6rem] sm:text-[3.6rem] lg:text-[4.4rem]">
           {title}
           {accent && <span className="text-accent dark:text-board">{` ${accent}`}</span>}
         </h1>
-        {description && <p className="mt-4 max-w-2xl text-[17px] leading-7 text-ink/70">{description}</p>}
+        {description && <p className="mt-3 max-w-2xl text-base leading-[1.65] text-ink/70 sm:mt-4 sm:text-[17px] sm:leading-7">{description}</p>}
         {children && <div className="mt-7 w-full">{children}</div>}
       </div>
     </section>

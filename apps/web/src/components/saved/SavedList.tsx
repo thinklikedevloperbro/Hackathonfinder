@@ -6,6 +6,7 @@ import type { HackathonView } from '@/lib/hackathons';
 import { TRACK_LABELS, useSaved, type TrackStatus } from '@/lib/useSaved';
 import { deadlineLabel, formatDateRange } from '@/lib/format';
 import EventArt from '@/components/hackathon/EventArt';
+import { toast } from '@/components/Toaster';
 import StatusBadge from '@/components/hackathon/StatusBadge';
 import { cn } from '@/lib/cn';
 
@@ -38,6 +39,9 @@ function GuestBanner() {
     </div>
   );
 }
+
+/** A change the server didn't take; the list has already gone back to what is saved. */
+const failed = () => toast('Couldn’t update your saved list. Check your connection and try again.', { tone: 'error' });
 
 export default function SavedList({ items }: { items: HackathonView[] }) {
   const { saved, ready, signedIn, setStatus, remove } = useSaved();
@@ -108,7 +112,7 @@ export default function SavedList({ items }: { items: HackathonView[] }) {
                         <select
                           id={`track-${h.slug}`}
                           value={saved[h.slug]}
-                          onChange={(e) => setStatus(h.slug, e.target.value as TrackStatus, h.title)}
+                          onChange={(e) => setStatus(h.slug, e.target.value as TrackStatus, h.title)?.catch(failed)}
                           className="input flex-1 py-1.5 text-xs"
                         >
                           {COLUMNS.map((c) => (
@@ -119,7 +123,7 @@ export default function SavedList({ items }: { items: HackathonView[] }) {
                         </select>
                         <button
                           type="button"
-                          onClick={() => remove(h.slug)}
+                          onClick={() => remove(h.slug)?.catch(failed)}
                           className="rounded-lg p-2 text-ink/60 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-400/10 dark:hover:text-rose-400"
                           aria-label={`Remove ${h.title}`}
                         >

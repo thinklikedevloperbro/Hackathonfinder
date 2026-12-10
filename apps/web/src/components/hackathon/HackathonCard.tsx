@@ -251,7 +251,7 @@ export default function HackathonCard({ h, distanceKm, variant = 'standard', eag
     return (
       <article
         data-hf-impression={h.slug}
-        className={cn('ticket ticket-h group relative min-w-0 [--stub:86px] hover:-translate-y-1 motion-reduce:hover:translate-y-0', className)}
+        className={cn('ticket ticket-h ticket-lift group relative min-w-0 [--stub:86px]', className)}
       >
         <div className="ticket-paper flex h-full flex-col">
           <div className="grid flex-1 md:grid-cols-[1.1fr_1fr]">
@@ -322,7 +322,7 @@ export default function HackathonCard({ h, distanceKm, variant = 'standard', eag
   return (
     <article
       data-hf-impression={h.slug}
-      className={cn('ticket ticket-h group relative min-w-0 [--stub:72px] hover:-translate-y-1 motion-reduce:hover:translate-y-0', className)}
+      className={cn('ticket ticket-h ticket-lift group relative min-w-0 [--stub:72px]', className)}
     >
       <div className="ticket-paper flex h-full flex-col">
         <div className="relative">

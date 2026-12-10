@@ -44,6 +44,8 @@
     -webkit-text-size-adjust: 100%;
     /* Anchor links and focused elements stop below the sticky navbar (64px + platform edge). */
     scroll-padding-top: 84px;
+    /* Keep the scrollbar's space when a menu or drawer locks the page, so nothing jumps sideways. */
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-surface font-sans text-ink antialiased;
@@ -114,6 +116,37 @@
   }
   .btn-secondary {
     @apply btn border-ink bg-card text-ink shadow-[2px_2px_0_0_rgb(var(--hf-ink))] hover:-translate-x-px hover:-translate-y-px hover:shadow-[3px_3px_0_0_rgb(var(--hf-ink))] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none;
+  }
+  /*
+   * For anything that moves under the pointer: buttons that sink when pressed, cards that lift on
+   * hover (by up to 4px). While it is moved, a transparent margin keeps the pointer on it, so the
+   * hover can't flicker on and off at the very edge and a press near the edge still counts as a
+   * click. 6px, because it is measured from inside the border and has to outreach the move.
+   * Not for elements that clip their overflow: the margin would be cut off.
+   */
+  .hit-pad,
+  .btn-primary,
+  .btn-lime,
+  .btn-secondary {
+    position: relative;
+  }
+  .hit-pad:active::after,
+  .btn-primary:active::after,
+  .btn-lime:active::after,
+  .btn-secondary:active::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hit-pad:hover::after,
+    .btn-primary:hover::after,
+    .btn-lime:hover::after,
+    .btn-secondary:hover::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+    }
   }
   .btn-ghost {
     @apply btn text-ink/80 hover:bg-ink/[0.06] hover:text-ink;
@@ -212,6 +245,30 @@
 }
 [data-theme='dark'] .ticket:hover {
   filter: drop-shadow(0 0 0.6px rgb(255 198 41 / 0.6)) drop-shadow(0 18px 26px rgb(0 0 0 / 0.6));
+}
+/*
+ * Hackathon cards lift 4px on hover. The ::after fills the strip the ticket leaves behind (with room
+ * to spare), so a pointer at its bottom edge stays on it instead of flickering the hover on and off.
+ * It hangs off the ticket itself: the paper's mask cuts off anything inside the paper that reaches
+ * past its edge.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .ticket-lift:hover {
+    transform: translateY(-4px);
+  }
+  .ticket-lift:hover::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticket-lift:hover {
+    transform: none;
+  }
 }
 .ticket-paper {
   @apply bg-card;
@@ -320,8 +377,127 @@
 
 /* "Pause animations" (MotionToggle): the ticker and the live dot hold still. */
 [data-motion='paused'] [class*='animate-marquee'],
-[data-motion='paused'] .hero-ping {
+[data-motion='paused'] .hero-ping,
+[data-motion='paused'] .hf-xmas-bulb,
+[data-motion='paused'] .hf-fairy-dot,
+[data-motion='paused'] .hf-santa-flight,
+[data-motion='paused'] .hf-santa-float,
+[data-motion='paused'] .hf-reindeer-stride,
+[data-motion='paused'] .hf-star-glow {
   animation-play-state: paused !important;
+}
+
+/* ---------- Christmas seasonal lights (GPU-friendly opacity & scale only) ---------- */
+@keyframes hf-bulb-twinkle {
+  0%, 100% {
+    opacity: var(--bulb-base, 0.9);
+    filter: brightness(1);
+  }
+  45% {
+    opacity: calc(var(--bulb-base, 0.9) * 0.62);
+    filter: brightness(0.84);
+  }
+  70% {
+    opacity: 1;
+    filter: brightness(1.12);
+  }
+}
+.hf-xmas-bulb {
+  animation: hf-bulb-twinkle var(--twinkle-dur, 3.2s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+@keyframes hf-fairy-twinkle {
+  0%, 100% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 0.48;
+    transform: translate(-50%, -50%) scale(0.82);
+  }
+}
+.hf-fairy-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fffdf2 18%, #ffda66 55%, rgba(255, 198, 41, 0) 100%);
+  box-shadow:
+    0 0 10px 2.5px rgba(255, 206, 70, 0.78),
+    0 0 20px 5px rgba(255, 158, 30, 0.34);
+  animation: hf-fairy-twinkle var(--fairy-dur, 2.8s) ease-in-out var(--fairy-delay, 0s) infinite;
+}
+
+@keyframes hf-santa-flight {
+  0% {
+    transform: translate3d(104vw, 0, 0);
+  }
+  100% {
+    transform: translate3d(-380px, 0, 0);
+  }
+}
+.hf-santa-flight {
+  will-change: transform;
+  animation: hf-santa-flight 24s linear infinite;
+}
+@media (max-width: 1023px) {
+  .hf-santa-flight {
+    animation-duration: 18s;
+  }
+}
+
+@keyframes hf-santa-float {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-0.8deg);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0) rotate(1.1deg);
+  }
+}
+.hf-santa-float {
+  will-change: transform;
+  animation: hf-santa-float 3.6s ease-in-out infinite;
+}
+
+@keyframes hf-reindeer-stride {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.4px) rotate(-2.5deg);
+  }
+}
+.hf-reindeer-stride {
+  transform-origin: center;
+  animation: hf-reindeer-stride 0.65s ease-in-out var(--stride-delay, 0s) infinite;
+}
+
+@keyframes hf-star-glow {
+  0%, 100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+.hf-star-glow {
+  transform-origin: 102px 21px;
+  animation: hf-star-glow 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hf-xmas-bulb,
+  .hf-fairy-dot,
+  .hf-santa-float,
+  .hf-reindeer-stride,
+  .hf-star-glow {
+    animation: none !important;
+  }
+  .hf-santa-flight {
+    animation: none !important;
+    transform: translate3d(56vw, 0, 0);
+  }
 }
 
 /* Platform number: a black square with a yellow numeral. */
@@ -378,13 +554,17 @@
   background: rgba(0, 0, 0, 0.9);
   z-index: 5;
 }
+/*
+ * backface-visibility lives on the moving halves only. On every resting half it gave the browser a
+ * compositing layer per half (264 on a phone, plus ~250 more for whatever overlapped them), and the
+ * homepage dropped frames all the way down while scrolling.
+ */
 .flap-half {
   position: absolute;
   left: 0;
   right: 0;
   height: 50%;
   overflow: hidden;
-  backface-visibility: hidden;
 }
 .flap-top {
   top: 0;
@@ -411,6 +591,10 @@
  * A change: the old top half falls (darkening as it turns away from the light), then the
  * new bottom half lands. --flap-ms is short while riffling and longer for the final flap.
  */
+.flap-fall,
+.flap-land {
+  backface-visibility: hidden;
+}
 .flap-fall {
   z-index: 3;
   transform-origin: bottom;
@@ -455,16 +639,38 @@
   color: #ffc629;
 }
 
+/*
+ * The thin scroll progress bar along the top (ScrollEffects). Where the browser supports
+ * scroll-driven animations it follows the scroll off the main thread; elsewhere ScrollEffects
+ * sets its transform once per frame.
+ */
+.scroll-progress {
+  transform: scaleX(0);
+  transform-origin: left;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    animation: scroll-progress auto linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes scroll-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
 /* ---------- Scroll reveals ---------- */
 /* Hidden only once JS has marked the page (see the inline script in layout), so content never disappears without JS. */
 .reveal-ready [data-reveal],
 .reveal-ready [data-reveal-stagger] > * {
   opacity: 0;
   translate: 0 12px;
-  transition-property: opacity, translate;
-  transition-duration: 0.5s;
+  /* The rest keep the cards' own quick hover (lift and shadow) smooth: this rule replaces their transition. */
+  transition-property: opacity, translate, transform, box-shadow, filter;
+  transition-duration: 0.5s, 0.5s, 150ms, 150ms, 150ms;
   transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: var(--d, 0ms);
+  transition-delay: var(--d, 0ms), var(--d, 0ms), 0ms, 0ms, 0ms;
 }
 .reveal-ready [data-reveal='zoom'],
 .reveal-ready [data-reveal='fade'] {

@@ -26,6 +26,72 @@ export function currencyForCountry(country: string | null | undefined, rates?: R
   return !rates || rates[currency] ? currency : 'USD';
 }
 
+// Time zones of the countries we have a currency for (aliases included). A browser's time zone
+// follows where the device is, unlike its language: many browsers in India are set to en-GB or
+// en-US, which would otherwise show prizes in pounds or dollars.
+const ZONES: Record<string, string[]> = {
+  IN: ['Asia/Kolkata', 'Asia/Calcutta'],
+  US: [
+    'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Phoenix', 'America/Anchorage',
+    'America/Detroit', 'America/Boise', 'America/Juneau', 'America/Indiana/Indianapolis', 'America/Kentucky/Louisville',
+    'Pacific/Honolulu', 'US/Eastern', 'US/Central', 'US/Mountain', 'US/Pacific', 'US/Alaska', 'US/Hawaii',
+  ],
+  GB: ['Europe/London', 'Europe/Belfast', 'GB'],
+  CA: ['America/Toronto', 'America/Vancouver', 'America/Edmonton', 'America/Winnipeg', 'America/Halifax', 'America/St_Johns', 'America/Regina', 'America/Montreal'],
+  AU: ['Australia/Sydney', 'Australia/Melbourne', 'Australia/Brisbane', 'Australia/Perth', 'Australia/Adelaide', 'Australia/Hobart', 'Australia/Darwin', 'Australia/Canberra'],
+  NZ: ['Pacific/Auckland', 'NZ'],
+  SG: ['Asia/Singapore', 'Singapore'],
+  JP: ['Asia/Tokyo', 'Japan'],
+  CN: ['Asia/Shanghai', 'Asia/Chongqing', 'Asia/Urumqi', 'PRC'],
+  HK: ['Asia/Hong_Kong', 'Hongkong'],
+  KR: ['Asia/Seoul', 'ROK'],
+  ID: ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Pontianak'],
+  MY: ['Asia/Kuala_Lumpur', 'Asia/Kuching'],
+  PH: ['Asia/Manila'],
+  TH: ['Asia/Bangkok'],
+  CH: ['Europe/Zurich'],
+  SE: ['Europe/Stockholm'],
+  NO: ['Europe/Oslo'],
+  DK: ['Europe/Copenhagen'],
+  PL: ['Europe/Warsaw', 'Poland'],
+  CZ: ['Europe/Prague'],
+  HU: ['Europe/Budapest'],
+  RO: ['Europe/Bucharest'],
+  IS: ['Atlantic/Reykjavik', 'Iceland'],
+  TR: ['Europe/Istanbul', 'Asia/Istanbul', 'Turkey'],
+  BR: ['America/Sao_Paulo', 'America/Manaus', 'America/Fortaleza', 'America/Recife', 'America/Bahia', 'America/Belem'],
+  MX: ['America/Mexico_City', 'America/Monterrey', 'America/Tijuana', 'America/Cancun', 'America/Merida', 'America/Chihuahua', 'America/Hermosillo', 'America/Mazatlan'],
+  ZA: ['Africa/Johannesburg'],
+  IL: ['Asia/Jerusalem', 'Asia/Tel_Aviv', 'Israel'],
+  DE: ['Europe/Berlin'],
+  FR: ['Europe/Paris'],
+  ES: ['Europe/Madrid', 'Atlantic/Canary'],
+  IT: ['Europe/Rome'],
+  NL: ['Europe/Amsterdam'],
+  BE: ['Europe/Brussels'],
+  AT: ['Europe/Vienna'],
+  IE: ['Europe/Dublin', 'Eire'],
+  PT: ['Europe/Lisbon', 'Portugal'],
+  FI: ['Europe/Helsinki'],
+  GR: ['Europe/Athens'],
+  LU: ['Europe/Luxembourg'],
+  SK: ['Europe/Bratislava'],
+  SI: ['Europe/Ljubljana'],
+  HR: ['Europe/Zagreb'],
+  EE: ['Europe/Tallinn'],
+  LV: ['Europe/Riga'],
+  LT: ['Europe/Vilnius'],
+  MT: ['Europe/Malta'],
+  CY: ['Asia/Nicosia', 'Europe/Nicosia'],
+  BG: ['Europe/Sofia'],
+};
+const BY_ZONE: Record<string, string> = Object.fromEntries(Object.entries(ZONES).flatMap(([country, zones]) => zones.map((z) => [z, country])));
+
+/** The country for a browser time zone ("Asia/Kolkata" gives IN), or null for zones we don't map. */
+export function countryFromTimeZone(timeZone: string | null | undefined): string | null {
+  return (timeZone && BY_ZONE[timeZone]) || null;
+}
+
 /** The country in the browser's language settings ("en-IN" gives IN), used when the host doesn't say. */
 export function countryFromLanguages(languages: readonly string[]): string | null {
   for (const lang of languages) {

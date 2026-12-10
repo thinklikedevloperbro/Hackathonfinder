@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { localZone, stationClock } from '@/lib/clock';
 import { cn } from '@/lib/cn';
+import DeparturesSnowOverlay from '@/components/christmas/DeparturesSnowOverlay';
 
 export interface Departure {
   slug: string;
@@ -71,6 +72,9 @@ const Flap = memo(function Flap({ char, delay, drum }: { char: string; delay: nu
 
   const { current, previous, flip, last } = state;
   const ms = last ? LAND_MS : STEP_MS;
+  // Once the final flap has landed, drop the moving halves: kept on screen with their end transform,
+  // each one stayed a separate compositing layer (the countdown's seconds flip every second).
+  const landed = () => setState((s) => (s.flip === flip && s.last ? { ...s, previous: s.current, flip: 0 } : s));
   return (
     <span className="flap" aria-hidden="true">
       <span className="flap-half flap-top">
@@ -84,7 +88,7 @@ const Flap = memo(function Flap({ char, delay, drum }: { char: string; delay: nu
           <span className="flap-half flap-top flap-fall">
             <span>{previous}</span>
           </span>
-          <span className="flap-half flap-bottom flap-land">
+          <span className="flap-half flap-bottom flap-land" onAnimationEnd={last ? landed : undefined}>
             <span>{current}</span>
           </span>
         </span>
@@ -168,7 +172,7 @@ function useSize(): Size {
  * live countdowns, a page flip every few seconds and an announcement ticker.
  * Every row links to its event.
  */
-export default function DeparturesBoard({ departures, nowIso }: { departures: Departure[]; nowIso: string }) {
+export default function DeparturesBoard({ departures, nowIso, seasonal = false }: { departures: Departure[]; nowIso: string; seasonal?: boolean }) {
   // The first render uses the server's clock so it matches the HTML; then it ticks live.
   const [now, setNow] = useState(() => Date.parse(nowIso));
   const [page, setPage] = useState(0);
@@ -176,23 +180,37 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
   const [zone, setZone] = useState('UTC');
   const size = useSize();
   const w = WIDTHS[size];
+  const board = useRef<HTMLElement>(null);
+  // The board only ticks and flips while it is on screen. Its flaps change the page many times a
+  // second, which would otherwise keep the browser busy (and scrolling less smooth) further down the page.
+  const [onScreen, setOnScreen] = useState(true);
+
+  useEffect(() => setZone(localZone()), []);
 
   useEffect(() => {
-    setZone(localZone());
+    const el = board.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!onScreen) return;
     setNow(Date.now());
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
-  }, []);
+  }, [onScreen]);
 
   const upcoming = departures.filter((d) => Date.parse(d.deadline) > now);
   const pages = Math.max(1, Math.ceil(upcoming.length / ROWS));
 
   useEffect(() => {
-    if (pages < 2 || reducedMotion()) return;
+    if (pages < 2 || !onScreen || reducedMotion()) return;
     // Holds the page while the visitor has paused animations (MotionToggle).
     const id = setInterval(() => document.documentElement.dataset.motion !== 'paused' && setPage((p) => (p + 1) % pages), PAGE_MS);
     return () => clearInterval(id);
-  }, [pages]);
+  }, [pages, onScreen]);
 
   if (!upcoming.length) return null;
 
@@ -204,7 +222,8 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
   const col = (n: number) => ({ width: `calc(${n} * var(--flap-w) - 2px)` });
 
   return (
-    <section aria-label="Next hackathon deadlines" className="departures">
+    <section ref={board} aria-label="Next hackathon deadlines" className="departures relative">
+      {seasonal && <DeparturesSnowOverlay />}
       <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3 sm:px-6">
         <p className="flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#fbbf24] sm:text-xs">
           <span className="inline-block h-2 w-2 rounded-full bg-[#fbbf24]" aria-hidden="true" />
@@ -236,13 +255,14 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
           )}
           {w.status && <span>Status</span>}
         </div>
-        <ul className="space-y-[6px]">
+        {/* Rows touch, with the spacing inside each link: same look, but a 28px tap target instead of 22px. */}
+        <ul>
           {rows.map((d, i) => {
             const ms = Date.parse(d.deadline) - now;
             const st = status(ms);
             return (
               <li key={i}>
-                <Link href={`/hackathons/${d.slug}`} prefetch={false} className="departures-grid group flex items-center rounded-md py-0.5 transition-colors hover:bg-white/[0.05]">
+                <Link href={`/hackathons/${d.slug}`} prefetch={false} className="departures-grid group flex items-center rounded-md py-[5px] transition-colors hover:bg-white/[0.05]">
                   <span className="sr-only">
                     {d.title}, {d.gate}, registration closes {spoken(ms)}
                   </span>
@@ -285,7 +305,7 @@ export default function DeparturesBoard({ departures, nowIso }: { departures: De
             ))}
           </div>
         </div>
-        <Link href="/hackathons" className="shrink-0 text-white/70 transition-colors hover:text-white">
+        <Link href="/hackathons" className="-my-2 shrink-0 py-2 text-white/70 transition-colors hover:text-white">
           All departures →
         </Link>
       </div>

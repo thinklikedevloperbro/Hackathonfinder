@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Fragment } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, ArrowUpRight, MessagesSquare, Navigation, Trophy, Users } from 'lucide-react';
@@ -11,6 +12,11 @@ import HomeSearch, { type CityOption } from '@/components/home/HomeSearch';
 import DiscoveryTabs, { type DiscoveryTab } from '@/components/home/DiscoveryTabs';
 import DeparturesBoard, { type Departure } from '@/components/home/DeparturesBoard';
 import MotionToggle from '@/components/home/MotionToggle';
+import ChristmasSnowfall from '@/components/christmas/ChristmasSnowfall';
+import ChristmasHangingSign from '@/components/christmas/ChristmasHangingSign';
+import HeadlineLights from '@/components/christmas/HeadlineLights';
+import HeroWinterGround from '@/components/christmas/HeroWinterGround';
+import { HeroSnowStage } from '@/components/christmas/HeroSnowContext';
 import { PlatformSign, StationBoard } from '@/components/junction/Signs';
 import { PHOTOS } from '@/components/landing/photos';
 import Money from '@/components/Money';
@@ -20,6 +26,7 @@ import { blogPosts } from '@/data/blogData';
 import { newsPosts } from '@/data/newsData';
 import { getCommunityStats, shownCount } from '@/server/communityStats';
 import { getHackathons } from '@/server/hackathons';
+import { getSiteTheme } from '@/server/siteTheme';
 import SeoContent from '@/components/seo/SeoContent';
 import { faqJsonLd, itemListJsonLd, JsonLd } from '@/lib/seo';
 
@@ -126,7 +133,22 @@ function SectionHeader({
 }
 
 export default async function HomePage() {
-  const [{ items, nowIso }, community, techSnapshot] = await Promise.all([getHackathons(), getCommunityStats(), getHackathons(undefined, 'tech')]);
+  const [{ items, nowIso }, community, techSnapshot, siteTheme] = await Promise.all([
+    getHackathons(),
+    getCommunityStats(),
+    getHackathons(undefined, 'tech'),
+    getSiteTheme(),
+  ]);
+  // The seasonal look, switched in /admin/settings. The standard look is the hero as it was before December.
+  const christmas = siteTheme === 'christmas';
+  const Stage = christmas ? HeroSnowStage : Fragment;
+  // Each line balances on its own, so a narrow screen never strands "you." on a line.
+  const headline = (
+    <h1 className="text-[3.3rem] leading-[0.86] tracking-[-0.01em] min-[400px]:text-[3.8rem] sm:text-[5.4rem] lg:text-[6.4rem]">
+      <span className="block text-balance">Find hackathons</span>
+      <span className="block text-balance text-board">online and near you.</span>
+    </h1>
+  );
   // The next coding and tech events (DevFests, meetups, workshops): soonest first, still open to RSVP.
   const upcomingEvents = techSnapshot.items
     .filter((h) => h.status === 'open' || h.status === 'closing-soon')
@@ -200,27 +222,61 @@ export default async function HomePage() {
       {open.length > 0 && <JsonLd data={itemListJsonLd('Upcoming hackathons', open)} />}
       <JsonLd data={faqJsonLd(HOME_FAQ)} />
       <Navbar />
+      {christmas && <ChristmasSnowfall />}
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {/* Hero: the station at night (data-theme flips the colour tokens inside it). */}
         <section data-theme="dark" className="relative isolate overflow-hidden bg-surface text-ink">
+          <Stage>
+            {christmas && (
+              <>
+                {/* Subtle winter night sky depth & minimal top-left evergreen canopy sprig */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-0"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse 80% 45% at 50% 0%, rgba(145, 185, 235, 0.06) 0%, rgba(14, 13, 11, 0) 70%)',
+                  }}
+                />
+                <svg
+                  aria-hidden="true"
+                  width="136"
+                  height="72"
+                  viewBox="0 0 136 72"
+                  className="pointer-events-none absolute left-0 top-0 z-[2] hidden opacity-85 lg:block"
+                  fill="none"
+                >
+                  <path d="M -4 14 C 24 10, 56 16, 88 8" stroke="#153927" strokeWidth="4" strokeLinecap="round" />
+                  <path d="M -4 26 C 18 24, 38 28, 58 22" stroke="#1b4832" strokeWidth="3.5" strokeLinecap="round" />
+                  <path d="M 8 4 C 22 6, 44 10, 74 4" stroke="#e4effb" strokeWidth="1.8" strokeLinecap="round" strokeOpacity="0.55" />
+                  <circle cx="24" cy="15" r="2.6" fill="#c8261d" />
+                  <circle cx="52" cy="13" r="2.3" fill="#c8261d" />
+                </svg>
+              </>
+            )}
 
-          <div className="container-page relative pt-6 sm:pt-16">
-            {/* The station's own board, hanging from the canopy on wide screens. */}
-            <div className="pointer-events-none absolute right-8 top-0 hidden xl:block" aria-hidden="true">
-              <div className="flex flex-col items-center">
-                <div className="flex w-[260px] justify-between px-10">
-                  <span className="h-12 w-[3px] bg-gradient-to-b from-[#4a443b] to-[#9c9486]" />
-                  <span className="h-12 w-[3px] bg-gradient-to-b from-[#4a443b] to-[#9c9486]" />
+          <div className="container-page relative z-10 pt-6 sm:pt-16">
+            {christmas ? (
+              // The station's own board, hanging from the canopy with seasonal snow & fairy lights.
+              <ChristmasHangingSign openCount={open.length} />
+            ) : (
+              // The station's own board, hanging from the canopy on wide screens.
+              <div className="pointer-events-none absolute right-8 top-0 hidden xl:block" aria-hidden="true">
+                <div className="flex flex-col items-center">
+                  <div className="flex w-[260px] justify-between px-10">
+                    <span className="h-12 w-[3px] bg-gradient-to-b from-[#4a443b] to-[#9c9486]" />
+                    <span className="h-12 w-[3px] bg-gradient-to-b from-[#4a443b] to-[#9c9486]" />
+                  </div>
+                  <StationBoard en="Hackathon Jn." code="HFJN" note={`${open.length} open now`} size="lg" />
                 </div>
-                <StationBoard en="Hackathon Jn." code="HFJN" note={`${open.length} open now`} size="lg" />
               </div>
-            </div>
+            )}
 
             <div className="max-w-4xl">
               {open.length > 0 && (
                 <Link
                   href="/closing-soon"
-                  className="mb-5 inline-flex items-center gap-2.5 sm:mb-7 rounded-md border border-ink/15 bg-ink/[0.04] py-1.5 pl-2 pr-3 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink/80 transition-colors hover:border-board/60 hover:text-ink sm:text-xs"
+                  className={`${christmas ? 'mb-10 sm:mb-9 xl:mb-7' : 'mb-5 sm:mb-7'} inline-flex items-center gap-2.5 rounded-md border border-ink/15 bg-ink/[0.04] py-1.5 pl-2 pr-3 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink/80 transition-colors hover:border-board/60 hover:text-ink sm:text-xs`}
                 >
                   <span className="relative flex h-2 w-2" aria-hidden="true">
                     <span className="absolute inline-flex h-full w-full hero-ping animate-ping rounded-full bg-[#22a35a] opacity-75 motion-reduce:hidden" />
@@ -233,22 +289,18 @@ export default async function HomePage() {
                 </Link>
               )}
 
-              {/* Each line balances on its own, so a narrow screen never strands "you." on a line. */}
-              <h1 className="text-[3.3rem] leading-[0.86] tracking-[-0.01em] min-[400px]:text-[3.8rem] sm:text-[5.4rem] lg:text-[6.4rem]">
-                <span className="block text-balance">Find hackathons</span>
-                <span className="block text-balance text-board">online and near you.</span>
-              </h1>
+              {christmas ? <HeadlineLights>{headline}</HeadlineLights> : headline}
               <p className="mt-4 max-w-2xl text-base leading-6 text-ink/70 sm:mt-6 sm:text-lg sm:leading-8">
                 Find hackathons online and near you: open events from Devpost, MLH, Devfolio, Unstop and more, checked twice a day and linked to the official registration page.
               </p>
             </div>
 
             <div className="mt-6 max-w-5xl sm:mt-10">
-              <HomeSearch cities={cityOptions} />
+              <HomeSearch cities={cityOptions} seasonal={christmas} />
             </div>
 
             <div className="mt-14 max-w-5xl sm:mt-16">
-              <DeparturesBoard departures={departures} nowIso={nowIso} />
+              <DeparturesBoard departures={departures} nowIso={nowIso} seasonal={christmas} />
               <div className="mt-3 flex justify-end">
                 <MotionToggle />
               </div>
@@ -256,7 +308,7 @@ export default async function HomePage() {
           </div>
 
           {/* Station information board. */}
-          <div className="container-page relative pb-12 pt-10 sm:pb-14">
+          <div className={`container-page relative z-10 pt-10 ${christmas ? 'pb-24 sm:pb-28' : 'pb-12 sm:pb-14'}`}>
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-ink/15 bg-ink/15 lg:grid-cols-4">
               {stats.map((s) => (
                 <div key={s.label} className="bg-surface px-5 py-4">
@@ -270,7 +322,9 @@ export default async function HomePage() {
               Amounts in another currency are converted at the day&rsquo;s European Central Bank rate, so they are estimates.
             </p>
           </div>
-          <div className="platform-edge" aria-hidden="true" />
+          {christmas && <HeroWinterGround />}
+          <div className="platform-edge relative z-10" aria-hidden="true" />
+          </Stage>
         </section>
 
         {/* PF 1: Featured */}
@@ -284,8 +338,9 @@ export default async function HomePage() {
                 description="Promoted listings first, then the biggest prize pools still open for registration."
                 action={{ href: '/hackathons-with-prizes', label: 'See all by prize' }}
               />
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-                <HackathonCard h={featured[0]} variant="featured" eager />
+              {/* grid-cols-1 on phones: an unsized column grows to the widest ticket and pushes the page sideways. */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+                <HackathonCard h={featured[0]} variant="featured" />
                 {featured.length > 1 && (
                   <div className="flex flex-col gap-4">
                     {featured.slice(1).map((h) => (
@@ -380,9 +435,9 @@ export default async function HomePage() {
                 <li key={c.href}>
                   <Link
                     href={c.href}
-                    className="group flex h-full flex-col overflow-hidden rounded-lg border-2 border-ink bg-card shadow-[4px_4px_0_0_rgb(var(--hf-ink))] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_0_rgb(var(--hf-ink))] motion-reduce:transition-none"
+                    className="hit-pad group flex h-full flex-col rounded-lg border-2 border-ink bg-card shadow-[4px_4px_0_0_rgb(var(--hf-ink))] transition-[transform,box-shadow] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_0_rgb(var(--hf-ink))] motion-reduce:transition-none"
                   >
-                    <div className="relative aspect-[16/10] overflow-hidden border-b-2 border-ink bg-[#e6dfd1] dark:bg-[#26231d]">
+                    <div className="relative aspect-[16/10] overflow-hidden rounded-t-[6px] border-b-2 border-ink bg-[#e6dfd1] dark:bg-[#26231d]">
                       <Image
                         src={c.photo.src}
                         alt={c.alt}
@@ -465,7 +520,7 @@ export default async function HomePage() {
                   <li key={c.slug}>
                     <Link
                       href={`/cities/${c.slug}`}
-                      className="group block rounded-md transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent motion-reduce:transition-none"
+                      className="hit-pad group block rounded-md transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent motion-reduce:transition-none"
                     >
                       <StationBoard en={c.name} note={c.open === 1 ? '1 open' : `${c.open} open`} posts />
                     </Link>
@@ -521,7 +576,7 @@ export default async function HomePage() {
               description="Guides for the build and the pitch, briefings on what is moving in tech, and stories from students who have done it."
             />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              <Link href="/blog" className="group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
+              <Link href="/blog" className="hit-pad group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
                 <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink">Blog & guides</span>
                 <h3 className="mt-2 text-xl font-bold leading-snug">{blogPosts[0]?.title ?? 'Hackathon guides'}</h3>
                 <p className="mt-2 text-sm leading-6 text-ink/70">How to pick an event, build fast, find teammates and pitch to judges.</p>
@@ -529,7 +584,7 @@ export default async function HomePage() {
                   All guides <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
                 </span>
               </Link>
-              <Link href="/news" className="group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
+              <Link href="/news" className="hit-pad group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
                 <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink">News & trends</span>
                 <h3 className="mt-2 text-xl font-bold leading-snug">{newsPosts[0]?.title ?? 'Tech news for builders'}</h3>
                 <p className="mt-2 text-sm leading-6 text-ink/70">AI models, the skills internships ask for and where the market is heading.</p>
@@ -537,7 +592,7 @@ export default async function HomePage() {
                   All briefings <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
                 </span>
               </Link>
-              <Link href="/wins" className="group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
+              <Link href="/wins" className="hit-pad group card flex flex-col p-6 transition hover:-translate-y-1 hover:shadow-lift">
                 <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink">Winning stories</span>
                 <h3 className="mt-2 text-xl font-bold leading-snug">What judges actually rewarded</h3>
                 <p className="mt-2 text-sm leading-6 text-ink/70">Students share the problem, what they built and what they would change.</p>
@@ -580,7 +635,7 @@ export default async function HomePage() {
               </div>
               <Link
                 href="/submit"
-                className="btn shrink-0 border-navy bg-navy text-board shadow-[3px_3px_0_0_rgb(22_19_15/0.35)] hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                className="btn hit-pad shrink-0 border-navy bg-navy text-board shadow-[3px_3px_0_0_rgb(22_19_15/0.35)] hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
               >
                 Submit a hackathon
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

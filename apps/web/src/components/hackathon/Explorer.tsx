@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Globe2, MapPin, Search, SearchX, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownUp, Globe2, MapPin, Search, SearchX, SlidersHorizontal, X } from 'lucide-react';
 import {
   CITIES,
   EVENT_TYPES,
@@ -155,7 +155,9 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
     pickCity(slug);
   };
 
-  const needsLocation = ready && !location && (filters.sort === 'nearest' || filters.km > 0);
+  // Shown from the first paint, before the stored location is read (`ready`): most visitors have none, and
+  // a prompt that appeared only after loading pushed every result down while they were reading.
+  const needsLocation = !location && (filters.sort === 'nearest' || filters.km > 0);
   const byDistance = Boolean(location) && filters.sort === 'nearest';
   // Nearest first: in-person and hybrid events by distance (any without a known place last), then online ones.
   const inPerson = byDistance ? results.filter((h) => h.mode !== 'online') : results;
@@ -254,6 +256,9 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
               ))}
             </div>
           </>
+        ) : needsLocation ? (
+          // The prompt at the top of the results already asks for it; one place is enough.
+          <p className="text-sm leading-6 text-muted">Share your location or pick your city in the box at the top of the results.</p>
         ) : (
           <LocationChooser state={locateState} onLocate={locateNearest} onPickCity={pickCityNearest} />
         )}
@@ -455,7 +460,7 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
               ref={filtersButtonRef}
               type="button"
               onClick={() => setPanelOpen(true)}
-              className="btn-secondary h-11 flex-1 lg:hidden"
+              className="btn-secondary h-11 shrink-0 lg:hidden"
               aria-expanded={panelOpen}
               aria-controls="filter-drawer"
             >
@@ -468,18 +473,23 @@ export default function Explorer({ items, initial, base = DEFAULT_FILTERS, autoL
             <label htmlFor="explore-sort" className="sr-only">
               Sort by
             </label>
-            <select
-              id="explore-sort"
-              value={filters.sort}
-              onChange={(e) => set({ sort: e.target.value as Filters['sort'] })}
-              className="input h-11 w-auto flex-1 sm:flex-none"
-            >
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  Sort: {o.label}
-                </option>
-              ))}
-            </select>
+            {/* The icon says "sort", so the options can drop their "Sort:" prefix and fit a phone. */}
+            <div className="relative min-w-0 flex-1 sm:flex-none">
+              <ArrowDownUp className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <select
+                id="explore-sort"
+                value={filters.sort}
+                onChange={(e) => set({ sort: e.target.value as Filters['sort'] })}
+                // min-w-0: a narrow phone would otherwise widen the page to fit the longest option.
+                className="input h-11 min-w-0 pl-9"
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 

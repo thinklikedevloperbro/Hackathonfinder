@@ -207,7 +207,7 @@ export default async function CommunityPage(props: { searchParams: Promise<Searc
           <SectionHeading eyebrow="Get involved" title="Ways to take part" />
           <div data-reveal-stagger className="grid gap-5 md:grid-cols-3">
             {WAYS.map((w) => (
-              <Link key={w.title} href={w.href} className="card group p-7 transition hover:-translate-y-1 hover:shadow-lift">
+              <Link key={w.title} href={w.href} className="hit-pad card group p-7 transition hover:-translate-y-1 hover:shadow-lift">
                 <span className="mb-4 inline-flex rounded-lg bg-accent p-2.5 text-white">
                   <w.icon className="h-5 w-5" />
                 </span>

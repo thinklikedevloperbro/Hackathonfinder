@@ -9,6 +9,7 @@ import { parseSmartQuery } from '@/lib/smartSearch';
 import { NEAR_ME_FILTERS, toQueryString } from '@/lib/filters';
 import { useMyLocation } from '@/lib/useMyLocation';
 import { cn } from '@/lib/cn';
+import ContainerSnowCap from '@/components/christmas/ContainerSnowCap';
 
 /** The Location select's value while "near me" is on. */
 const NEAR = 'near';
@@ -31,7 +32,8 @@ const SHORTCUTS = [
  * this month") through the same parser as before; Location and Mode, when picked, override
  * what the text said. Results open on the Explore page with the filters in the URL.
  */
-export default function HomeSearch({ cities }: { cities: CityOption[] }) {
+/** `seasonal` adds the Christmas snow cap (and the room above it for the snow). */
+export default function HomeSearch({ cities, seasonal = false }: { cities: CityOption[]; seasonal?: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [city, setCity] = useState('');
@@ -82,7 +84,7 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
   return (
     <div>
       {/* The enquiry counter. */}
-      <p className="mb-2 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-board" aria-hidden="true">
+      <p className={`${seasonal ? 'mb-4' : 'mb-2'} flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-board`} aria-hidden="true">
         <span className="rounded-[3px] bg-board px-1.5 py-0.5 font-bold text-navy">i</span>
         Enquiry
       </p>
@@ -90,8 +92,9 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
         role="search"
         aria-label="Search hackathons"
         onSubmit={submit}
-        className="rounded-lg border-2 border-ink/80 bg-card p-2 shadow-[5px_5px_0_0_rgb(255_198_41)]"
+        className="relative rounded-lg border-2 border-ink/80 bg-card p-2 shadow-[5px_5px_0_0_rgb(255_198_41)]"
       >
+        {seasonal && <ContainerSnowCap id="searchbar" thickness="md" />}
         <div className="flex flex-col gap-2 lg:flex-row lg:items-stretch">
           <label className="relative flex min-w-0 flex-1 items-center">
             <span className="sr-only">Search hackathons or technologies</span>
@@ -110,7 +113,7 @@ export default function HomeSearch({ cities }: { cities: CityOption[] }) {
           <div className="hidden w-px self-stretch bg-line lg:block" aria-hidden="true" />
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-stretch lg:contents">
-            <div className="relative col-span-2 flex items-center sm:col-span-1 sm:min-w-[200px] lg:w-56">
+            <div className="relative col-span-2 flex items-center sm:col-span-1 sm:min-w-[200px] sm:flex-1 lg:w-56 lg:flex-none">
               {/* The map button switches "near me" on and off; the select still offers every city. */}
               <button
                 type="button"

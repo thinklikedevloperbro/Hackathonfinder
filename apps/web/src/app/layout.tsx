@@ -112,7 +112,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="light" className={`${sans.variable} ${display.variable} ${mono.variable}`} suppressHydrationWarning>
+    // data-scroll-behavior: smooth scrolling (globals.css) is for in-page jumps; Next turns it off while
+    // it moves to a new page, so a route change lands at the top at once instead of gliding there.
+    <html
+      lang="en"
+      data-theme="light"
+      data-scroll-behavior="smooth"
+      className={`${sans.variable} ${display.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Google Tag Manager (GTM-KQSD8NWJ): first in <head>, loaded once for the whole site. */}
         <GoogleTagManager />

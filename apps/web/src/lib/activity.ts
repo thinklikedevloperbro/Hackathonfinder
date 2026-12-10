@@ -1,7 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
-import { useSession } from 'next-auth/react';
+import { useAuthStatus } from './useAuthStatus';
 import { readStore, useStore, writeStore } from './localStore';
 
 /** Things a student does on HackathonFinder; they feed the profile heatmap and stats. */
@@ -32,7 +32,7 @@ export function logActivity(entry: Omit<Activity, 'id' | 'at'>) {
 
 /** Newest first: the account's activity when signed in, this browser's otherwise. */
 export function useActivity() {
-  const { status } = useSession();
+  const status = useAuthStatus();
   const signedIn = status === 'authenticated';
   const [local, , localReady] = useStore<Activity[]>(KEY, []);
   const { data } = useSWR<{ items: Activity[] }>(signedIn ? '/api/me/activity' : null);

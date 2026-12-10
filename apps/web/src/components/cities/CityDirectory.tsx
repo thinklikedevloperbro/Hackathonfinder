@@ -48,7 +48,7 @@ function CityCard({ row, following, onToggle }: { row: CityRow; following: boole
       {/* The city's station signboard. */}
       <div className="flex items-start justify-between gap-3">
         <h3 className="min-w-0 flex-1">
-          <Link href={href} className="block rounded-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent">
+          <Link href={href} className="hit-pad block rounded-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent">
             <StationBoard en={city.name} size="sm" />
           </Link>
         </h3>
@@ -255,14 +255,17 @@ export default function CityDirectory({ items }: CityDirectoryProps) {
           </p>
         </div>
 
-        {!followReady ? (
-          <div className="card h-44 animate-pulse" aria-hidden="true" />
-        ) : shortlist.length === 0 ? (
-          <div className="card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center">
-            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-board text-navy">
+        {!followReady || shortlist.length === 0 ? (
+          // While the shortlist loads, the same card stands in with its contents hidden: a placeholder of
+          // a different height made the whole city list below jump once it arrived.
+          <div
+            className={cn('card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center', !followReady && 'animate-pulse')}
+            aria-hidden={!followReady || undefined}
+          >
+            <span className={cn('inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-board text-navy', !followReady && 'invisible')}>
               <Star className="h-6 w-6 fill-current" />
             </span>
-            <div className="flex-1">
+            <div className={cn('flex-1', !followReady && 'invisible')}>
               <h3 className="text-base font-bold">No cities yet</h3>
               <p className="mt-1 text-sm text-ink/70">
                 Tap the star on any city below, like your college city or home town. We’ll keep their events here for you.

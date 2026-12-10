@@ -80,6 +80,8 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The menu the mouse opened by hovering, until its button is clicked.
+  const hoverOpened = useRef<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const { count, ready } = useSaved();
 
@@ -118,10 +120,23 @@ export default function Navbar() {
   // A short delay lets the pointer cross the gap between the button and its menu.
   const openSoon = (label: string) => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
+    hoverOpened.current = label;
     setOpenGroup(label);
   };
   const closeSoon = () => {
-    closeTimer.current = setTimeout(() => setOpenGroup(null), 140);
+    closeTimer.current = setTimeout(() => {
+      hoverOpened.current = null;
+      setOpenGroup(null);
+    }, 140);
+  };
+  const toggle = (label: string) => {
+    // Hovering already opened this menu, so the click that follows keeps it open instead of closing it.
+    if (hoverOpened.current === label) {
+      hoverOpened.current = null;
+      setOpenGroup(label);
+      return;
+    }
+    setOpenGroup((open) => (open === label ? null : label));
   };
   const groupProps = (group: NavGroup) => ({
     group,
@@ -129,14 +144,20 @@ export default function Navbar() {
     open: openGroup === group.label,
     onEnter: () => openSoon(group.label),
     onLeave: closeSoon,
-    onToggle: () => setOpenGroup(openGroup === group.label ? null : group.label),
+    onToggle: () => toggle(group.label),
     onNavigate: () => setOpenGroup(null),
   });
 
   return (
     <>
-      {/* The station canopy: always dark, with the yellow platform edge along the bottom. */}
-      <header data-theme="dark" className="sticky top-0 z-50 bg-surface/95 pt-[env(safe-area-inset-top)] text-ink backdrop-blur supports-[backdrop-filter]:bg-surface/85">
+      {/*
+        The station canopy: always dark, with the yellow platform edge along the bottom. Solid on phones:
+        blurring the page behind it on every frame of scrolling costs budget phones smooth scrolling.
+      */}
+      <header
+        data-theme="dark"
+        className="sticky top-0 z-50 bg-surface pt-[env(safe-area-inset-top)] text-ink lg:bg-surface/95 lg:backdrop-blur lg:supports-[backdrop-filter]:bg-surface/85"
+      >
         <nav ref={navRef} className="container-page flex h-16 items-center gap-5" aria-label="Main">
           <Logo />
 
@@ -207,9 +228,11 @@ export default function Navbar() {
         the header (z-50), over the bottom tab bar (z-40).
       */}
       {mobileOpen && (
+        // Any link closes the menu, including one to the page already open (the path doesn't change then).
         <div
           id="mobile-menu"
           data-theme="dark"
+          onClick={(e) => (e.target as Element).closest('a') && setMobileOpen(false)}
           className="hf-fade-in fixed inset-x-0 bottom-0 top-[calc(69px+env(safe-area-inset-top))] z-[45] overflow-y-auto overscroll-contain bg-surface pb-[env(safe-area-inset-bottom)] text-ink lg:hidden"
         >
           <div className="container-page grid gap-6 py-5 sm:grid-cols-2">
@@ -255,8 +278,13 @@ const TOP_LEVEL = ['/near-me', '/teams'];
 
 function GroupItem({ group, pathname, open, onEnter, onLeave, onToggle, onNavigate }: GroupItemProps) {
   const active = group.items.some((i) => !TOP_LEVEL.includes(i.href) && isActive(pathname, i.href));
+  // Hover opens the menu for a mouse or pen only; a tap is a plain click that opens and closes it.
   return (
-    <li className="relative" onMouseEnter={onEnter} onMouseLeave={onLeave}>
+    <li
+      className="relative"
+      onPointerEnter={(e) => e.pointerType !== 'touch' && onEnter()}
+      onPointerLeave={(e) => e.pointerType !== 'touch' && onLeave()}
+    >
       <button
         type="button"
         className={navLink(active || open)}

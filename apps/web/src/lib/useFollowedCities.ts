@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import useSWR from 'swr';
-import { useSession } from 'next-auth/react';
+import { useAuthStatus } from './useAuthStatus';
 import { apiFetch } from './apiClient';
 import { readStore, useStore, writeStore } from './localStore';
 
@@ -14,7 +14,7 @@ const API = '/api/me/cities';
  * browser otherwise. Cities followed while signed out move to the account on sign-in.
  */
 export function useFollowedCities() {
-  const { status } = useSession();
+  const status = useAuthStatus();
   const signedIn = status === 'authenticated';
   const [local, setLocal, localReady] = useStore<string[]>(KEY, []);
   const { data, mutate } = useSWR<{ cities: string[] }>(signedIn ? API : null);

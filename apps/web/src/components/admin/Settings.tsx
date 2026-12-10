@@ -5,6 +5,7 @@ import Link from 'next/link';
 import useSWR from 'swr';
 import { Check, Minus } from 'lucide-react';
 import type { Paged } from './types';
+import SiteThemePanel from './SiteTheme';
 import { Ago, Badge, Empty, ErrorBox, Loading, num, PageHeader, Pager, Panel, SearchInput, Select, Table, Td, Th, When } from './ui';
 
 interface SettingsData {
@@ -126,6 +127,7 @@ export default function Settings() {
   return (
     <div className="space-y-5">
       <PageHeader title="Settings and health" description="What’s connected. Keys and secrets are never shown, only whether they’re set." />
+      <SiteThemePanel />
       {error && <ErrorBox>{error.message}</ErrorBox>}
       {!data && !error && <Loading />}
       {data && (

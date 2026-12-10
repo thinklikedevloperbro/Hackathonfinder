@@ -72,11 +72,11 @@ export const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'smart', label: 'Recommended' },
-  { value: 'deadline', label: 'Deadline (soonest)' },
+  { value: 'deadline', label: 'Closing soonest' },
   { value: 'nearest', label: 'Nearest first' },
   { value: 'trending', label: 'Trending' },
   { value: 'newest', label: 'Newly added' },
-  { value: 'prize', label: 'Prize (highest)' },
+  { value: 'prize', label: 'Biggest prize' },
   { value: 'start', label: 'Start date' },
 ];
 

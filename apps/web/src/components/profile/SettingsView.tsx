@@ -154,7 +154,7 @@ function SignInMethods({ me }: { me: Me }) {
                 disabled={busy !== null}
                 onClick={() => {
                   setBusy(row.id);
-                  void signIn(row.id, { callbackUrl: `/settings?connected=${row.id}` });
+                  void signIn(row.id, { callbackUrl: `/settings?connected=${row.id}` }).catch(() => setBusy(null));
                 }}
                 className="btn-secondary px-3 py-1.5 text-xs"
               >
