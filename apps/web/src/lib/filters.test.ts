@@ -43,3 +43,16 @@ test('the tech-event type round-trips through the URL', () => {
   assert.deepEqual(f.types, ['tech-event']);
   assert.equal(toQueryString(f), '?type=tech-event');
 });
+
+test('default view keeps running and registration-closed events, and puts them after open ones', () => {
+  const mk = (slug: string, status: HackathonView['status'], deadline: string) =>
+    ({ ...event(slug, 'hackathon'), status, registrationDeadline: deadline }) as HackathonView;
+  const list = [
+    mk('done', 'completed', '2026-11-01T00:00:00.000Z'),
+    mk('closed', 'registration-closed', '2026-11-30T00:00:00.000Z'),
+    mk('running', 'in-progress', '2026-11-25T00:00:00.000Z'),
+    mk('open', 'open', '2026-12-30T00:00:00.000Z'),
+    mk('soon', 'closing-soon', '2026-12-08T00:00:00.000Z'),
+  ];
+  assert.deepEqual(applyFilters(list, DEFAULT_FILTERS).map((h) => h.slug), ['soon', 'open', 'running', 'closed']);
+});

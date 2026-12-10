@@ -65,7 +65,17 @@ export async function getHackathons(now: Date = new Date(), scope: ListingScope 
   if (!isDbConfigured()) return { nowIso: now.toISOString(), items: [] };
   const cutoff = new Date(now.getTime() - KEEP_FINISHED_DAYS * DAY);
   cutoff.setUTCHours(0, 0, 0, 0);
-  const listings = await loadListings(cutoff.toISOString());
+  let listings: Listing[];
+  try {
+    listings = await loadListings(cutoff.toISOString());
+  } catch (err) {
+    // `next build` pre-renders pages; a wrong password or blocked IP there must not fail the whole
+    // deploy. The pages refresh themselves from the live database within five minutes of starting.
+    // At runtime we still throw, so a hiccup never replaces a good cached page with an empty one.
+    if (process.env.NEXT_PHASE !== 'phase-production-build') throw err;
+    console.warn('[build] database unavailable, pre-rendering without listings:', (err as Error).message);
+    return { nowIso: now.toISOString(), items: [] };
+  }
   return { nowIso: now.toISOString(), items: listings.filter(inScope(scope)).map((h) => view(h, now)) };
 }
 

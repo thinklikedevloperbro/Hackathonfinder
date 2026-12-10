@@ -16,12 +16,12 @@ import {
 } from '@hackathonfinder/shared';
 import type { HackathonView } from './hackathons';
 
-export type StatusFilter = 'open' | 'closing-soon' | 'in-progress' | 'all';
+export type StatusFilter = 'active' | 'open' | 'closing-soon' | 'in-progress' | 'all';
 export type FeeFilter = 'any' | 'free' | 'paid';
 export type TeamFilter = 'any' | 'solo' | 'team';
 export type EligibilityFilter = '' | 'students' | 'professionals' | 'women-only';
 export type WithinFilter = '' | 'week' | 'month';
-export type SortKey = 'deadline' | 'nearest' | 'newest' | 'prize' | 'start' | 'trending';
+export type SortKey = 'smart' | 'deadline' | 'nearest' | 'newest' | 'prize' | 'start' | 'trending';
 
 export interface Filters {
   q: string;
@@ -48,7 +48,7 @@ export const DEFAULT_FILTERS: Filters = {
   modes: [],
   types: [],
   themes: [],
-  status: 'open',
+  status: 'active',
   fee: 'any',
   team: 'any',
   eligibility: '',
@@ -56,13 +56,14 @@ export const DEFAULT_FILTERS: Filters = {
   minPrize: 0,
   within: '',
   km: 0,
-  sort: 'deadline',
+  sort: 'smart',
 };
 
 /** The "near me" page: nearest in-person events first. */
 export const NEAR_ME_FILTERS: Filters = { ...DEFAULT_FILTERS, sort: 'nearest' };
 
 export const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'active', label: 'Open & running' },
   { value: 'open', label: 'Open for registration' },
   { value: 'closing-soon', label: 'Closing soon' },
   { value: 'in-progress', label: 'Happening now' },
@@ -70,6 +71,7 @@ export const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 ];
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'smart', label: 'Recommended' },
   { value: 'deadline', label: 'Deadline (soonest)' },
   { value: 'nearest', label: 'Nearest first' },
   { value: 'trending', label: 'Trending' },
@@ -133,7 +135,7 @@ export function parseFilters(params: Params, preset: Partial<Filters> = {}): Fil
     themes: list(params, 'theme', THEMES.map((t) => t.slug)).length
       ? list(params, 'theme', THEMES.map((t) => t.slug))
       : base.themes,
-    status: pick(one(params, 'status'), ['open', 'closing-soon', 'in-progress', 'all'] as const, base.status),
+    status: pick(one(params, 'status'), ['active', 'open', 'closing-soon', 'in-progress', 'all'] as const, base.status),
     fee: pick(one(params, 'fee'), ['any', 'free', 'paid'] as const, base.fee),
     team: pick(one(params, 'team'), ['any', 'solo', 'team'] as const, base.team),
     eligibility: pick(one(params, 'eligibility'), ['', 'students', 'professionals', 'women-only'] as const, base.eligibility),
@@ -141,7 +143,7 @@ export function parseFilters(params: Params, preset: Partial<Filters> = {}): Fil
     minPrize: PRIZE_OPTIONS.some((p) => p.value === prize) ? prize : base.minPrize,
     within: pick(one(params, 'within'), ['', 'week', 'month'] as const, base.within),
     km: DISTANCE_OPTIONS.some((d) => d.value === km) ? km : base.km,
-    sort: pick(one(params, 'sort'), ['deadline', 'nearest', 'newest', 'prize', 'start', 'trending'] as const, base.sort),
+    sort: pick(one(params, 'sort'), ['smart', 'deadline', 'nearest', 'newest', 'prize', 'start', 'trending'] as const, base.sort),
   };
 }
 
@@ -186,6 +188,8 @@ function matchesText(h: HackathonView, q: string): boolean {
 
 function matchesStatus(h: HackathonView, status: StatusFilter): boolean {
   if (status === 'all') return true;
+  // Everything still going on: registration open, closing soon, registration shut but not over, or running.
+  if (status === 'active') return h.status !== 'completed';
   if (status === 'open') return h.status === 'open' || h.status === 'closing-soon';
   return h.status === status;
 }
@@ -225,7 +229,17 @@ export function applyFilters(items: HackathonView[], f: Filters, origin?: LatLng
   );
 
   const byDeadline = (a: HackathonView, b: HackathonView) => Date.parse(a.registrationDeadline) - Date.parse(b.registrationDeadline);
+  // Recommended order: closing soon, then open, then running now, then registration closed.
+  // Within each group the student's nearest in-person events come first (when location is known), then the soonest date.
+  const GROUP: Record<string, number> = { 'closing-soon': 0, open: 1, 'in-progress': 2, 'registration-closed': 3, completed: 4 };
+  const groupDate = (h: HackathonView) =>
+    Date.parse(h.status === 'in-progress' ? h.endDate : h.status === 'registration-closed' ? h.startDate : h.registrationDeadline);
+  const smart = (a: HackathonView, b: HackathonView) =>
+    (GROUP[a.status] ?? 9) - (GROUP[b.status] ?? 9) ||
+    (km.get(a.slug) ?? Infinity) - (km.get(b.slug) ?? Infinity) ||
+    groupDate(a) - groupDate(b);
   const sorters: Record<SortKey, (a: HackathonView, b: HackathonView) => number> = {
+    smart,
     deadline: byDeadline,
     // Online events have no distance, so they come after every in-person one.
     nearest: (a, b) => (km.get(a.slug) ?? Infinity) - (km.get(b.slug) ?? Infinity) || byDeadline(a, b),

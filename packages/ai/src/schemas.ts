@@ -47,7 +47,7 @@ export const SearchFiltersSchema = z.object({
   modes: z.array(z.enum(['online', 'offline', 'hybrid'])),
   types: z.array(z.enum(['hackathon', 'ideathon', 'coding-contest', 'case-competition', 'build-challenge', 'open-source', 'tech-event'])),
   themes: z.array(z.enum(THEME_SLUGS)),
-  status: z.enum(['open', 'closing-soon', 'in-progress', 'all']),
+  status: z.enum(['active', 'open', 'closing-soon', 'in-progress', 'all']),
   fee: z.enum(['any', 'free', 'paid']),
   team: z.enum(['any', 'solo', 'team']),
   eligibility: z.enum(['', 'students', 'professionals', 'women-only']),
@@ -55,7 +55,7 @@ export const SearchFiltersSchema = z.object({
   minPrize: z.number().describe('Minimum prize in INR: 0, 50000, 100000 or 500000.'),
   within: z.enum(['', 'week', 'month']).describe('Registration deadline within this period.'),
   km: z.number().describe('Max distance in km for in-person events: 0 (any), 10, 25, 50 or 150.'),
-  sort: z.enum(['deadline', 'nearest', 'newest', 'prize', 'start']),
+  sort: z.enum(['smart', 'deadline', 'nearest', 'newest', 'prize', 'start', 'trending']),
   understood: z.array(z.string()).describe('Short human labels for each filter applied, e.g. "Free", "AI / ML", "Pune".'),
 });
 

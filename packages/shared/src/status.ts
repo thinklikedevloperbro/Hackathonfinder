@@ -24,13 +24,17 @@ function istDay(iso: string | Date): number {
   return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
 }
 
+/** An event stays listed (as "happening now") through this many calendar days after its end date. */
+export const END_GRACE_DAYS = 1;
+
 export function computeStatus(h: Pick<Hackathon, 'startDate' | 'endDate' | 'registrationDeadline'>, now: Date): Status {
   const t = now.getTime();
   const start = Date.parse(h.startDate);
   const end = Date.parse(h.endDate);
   const deadline = Date.parse(h.registrationDeadline);
 
-  if (t > end) return 'completed';
+  // Ended only once the whole day after the end date is over (end on the 10th: listed through the 11th).
+  if (istDay(now) > istDay(new Date(end)) + END_GRACE_DAYS * DAY_MS) return 'completed';
   if (t >= start) return 'in-progress';
   if (t > deadline) return 'registration-closed';
   if (daysUntil(h.registrationDeadline, now) <= CLOSING_SOON_DAYS) return 'closing-soon';
