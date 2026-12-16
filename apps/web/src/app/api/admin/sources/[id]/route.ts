@@ -23,7 +23,7 @@ export const PATCH = adminRoute<{ id: string }>(async ({ req, params, user }) =>
   const set: { enabled?: boolean; schedule?: string } = {};
   if (body.enabled !== undefined) set.enabled = body.enabled;
   if (body.schedule !== undefined) set.schedule = body.schedule;
-  const source = await Source.findByIdAndUpdate(idParam(params.id, 'That source'), { $set: set }, { new: true }).lean();
+  const source = await Source.findByIdAndUpdate(idParam(params.id, 'That source'), { $set: set }, { returnDocument: 'after' }).lean();
   if (!source) throw notFound('That source');
   const queued = await AgentRun.exists({ source: source.slug, status: 'queued' });
   await audit(user, 'source.edit', 'source', source.slug, `${source.name}: ${[body.enabled !== undefined ? (body.enabled ? 'turned on' : 'turned off') : '', body.schedule ? `schedule ${body.schedule}` : ''].filter(Boolean).join(', ')}`);

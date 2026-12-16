@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MailCheck, Send } from 'lucide-react';
 import { ApiClientError, apiFetch } from '@/lib/apiClient';
 import { cn } from '@/lib/cn';
 import { withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
+import { getDeviceId, warmDeviceId } from '@/lib/deviceId';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,6 +17,7 @@ export default function ForgotPasswordForm({ initialEmail = '', next }: { initia
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => warmDeviceId(), []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +31,7 @@ export default function ForgotPasswordForm({ initialEmail = '', next }: { initia
     setError(null);
     setBusy(true);
     try {
-      await apiFetch('/api/auth/forgot', { body: { email: value, next: next ?? undefined } });
+      await apiFetch('/api/auth/forgot', { body: { email: value, next: next ?? undefined, deviceId: await getDeviceId() } });
       setSentTo(value);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Something went wrong. Please try again.');

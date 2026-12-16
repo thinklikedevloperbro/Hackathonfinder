@@ -38,13 +38,14 @@ function textWithAction(email: Email): string {
 }
 
 function toHtml(email: Email): string {
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const paragraphs = email.text
     .split(/\n\s*\n/)
     .map((p) => `<p style="margin:0 0 16px;line-height:1.55">${esc(p).replace(/\n/g, '<br>')}</p>`)
     .join('');
   // Signboard yellow with black text, as on the site; square-cornered, not a pill.
-  const button = email.action
+  // Only http(s) links become buttons.
+  const button = email.action && /^https?:\/\//i.test(email.action.url)
     ? `<p style="margin:24px 0"><a href="${esc(email.action.url)}" style="background:#ffc629;color:#16130f;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:700;display:inline-block">${esc(email.action.label)}</a></p>`
     : '';
   // Mail clients don't render SVG, so the header uses the PNG app icon by absolute URL.

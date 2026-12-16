@@ -7,5 +7,5 @@ export const POST = route(
     const { targetType, targetId } = await readBody(req, VoteSchema);
     return toggleVote(user!, targetType, targetId);
   },
-  { auth: 'required', rate: { limit: 60, windowMs: 60_000, key: 'vote' } }
+  { auth: 'required', rate: { limit: 60, windowMs: 60_000, key: 'vote' }, content: 'vote' }
 );

@@ -20,7 +20,7 @@ export const termsHtml = `
 <p>Always confirm details on the official page before you register, pay or travel. We are not responsible for any event, its organizer, its prizes or its conduct.</p>
 
 <h2>3. Your account</h2>
-<p>You can browse without an account. To save hackathons across devices, use Team Finder, chat, post in the community or share a win, you need one. Accounts use an email and password only: we email you a 4-digit code to confirm the address before you can sign in. Google and GitHub sign-in aren’t offered.</p>
+<p>You can browse without an account. To save hackathons across devices, use Team Finder, chat, post in the community or share a win, you need one. Accounts use an email and password only: we email you a 6-digit code to confirm the address before you can sign in. Google and GitHub sign-in aren’t offered.</p>
 <p>Keep your password private and the details on your profile accurate. You are responsible for what happens under your account. You can delete your account at any time from Settings.</p>
 
 <h2>4. What you post</h2>
@@ -79,7 +79,8 @@ export const privacyHtml = `
 
 <h2>3. If you create an account</h2>
 <ul>
-<li><strong>Sign-in details:</strong> your name, email and a secure hash of your password — never the password itself. We email a 4-digit code to confirm your address, store only a hash of it, and keep it for ten minutes.</li>
+<li><strong>Sign-in details:</strong> your name, email and a secure hash of your password — never the password itself. We email a 6-digit code to confirm your address, store only a hash of it, and keep it for ten minutes.</li>
+<li><strong>Security signals:</strong> when you sign up, sign in, ask for a code or reset your password, we compute a device identifier in your browser with the open-source FingerprintJS library. We store only a scrambled (hashed) form of it and of your IP address, use them only to stop fake accounts, password guessing and spam, and delete security records after 180 days. They are never used for advertising or analytics.</li>
 <li><strong>Your profile:</strong> your handle, profile photo, college, city, bio, skills, LinkedIn and GitHub links, whether you are looking for a team, and your hackathon record (events, projects and results).</li>
 <li><strong>Your activity:</strong> hackathons you save or track, cities you follow, notifications, and your email preferences.</li>
 <li><strong>What you post:</strong> community discussions and replies, team posts, team requests and invites, win stories, and messages in private chats.</li>
@@ -91,7 +92,7 @@ export const privacyHtml = `
 <p>Our team can also send product updates from an admin mail page, for example a welcome note when you join or a reminder about upcoming hackathons. Each one comes from our own mailbox; reply to any of them to ask us to stop.</p>
 
 <h2>5. How we use your information</h2>
-<p>To show listings, distances and times that fit you; to run your account, Team Finder, chats and the community; to send the emails you asked for, such as the 4-digit confirmation code, password reset, deadline reminders and the weekly digest; to send occasional product updates from our team; to review submissions and reports; to keep the site safe and block abuse; and to understand which parts of the site are useful so we can improve them.</p>
+<p>To show listings, distances and times that fit you; to run your account, Team Finder, chats and the community; to send the emails you asked for, such as the 6-digit confirmation code, password reset, deadline reminders and the weekly digest; to send occasional product updates from our team; to review submissions and reports; to keep the site safe and block abuse; and to understand which parts of the site are useful so we can improve them.</p>
 
 <h2>6. Services that help us run the site</h2>
 <p>We share data only with providers that run parts of the site for us, and only what each one needs:</p>

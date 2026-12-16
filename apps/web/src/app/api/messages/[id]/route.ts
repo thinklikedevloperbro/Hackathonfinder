@@ -20,5 +20,5 @@ export const POST = route<Params>(
     const { body } = await readBody(req, SendMessageSchema);
     return { message: await sendMessage(user!, params.id, body, ip) };
   },
-  { auth: 'required', rate: { limit: 30, windowMs: 60_000, key: 'messages-send' } }
+  { auth: 'required', rate: { limit: 30, windowMs: 60_000, key: 'messages-send' }, content: 'message' }
 );

@@ -2,8 +2,13 @@ import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z, type ZodType } from 'zod';
 import { connectDb, DbNotConfiguredError, isDbConfigured, User } from '@hackathonfinder/db';
+import { resolveClientIp, ipConfigFromEnv } from '@/lib/security/ip';
+import { appUrl } from './appUrl';
 import { getSessionUser, type SessionUser } from './auth';
-import { rateLimit } from './rateLimit';
+import { hit } from './rateLimit';
+import { findBlock } from './security/blocks';
+import { assertCanCreate, type ContentKind } from './security/accountPolicy';
+import { logSecurityEvent } from './security/events';
 
 /** An error that becomes a JSON response: { error: { code, message, fields? } }. */
 export class ApiError extends Error {
@@ -11,7 +16,8 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     message: string,
-    public fields?: Record<string, string>
+    public fields?: Record<string, string>,
+    public retryAfterSec?: number
   ) {
     super(message);
   }
@@ -22,13 +28,29 @@ export const unauthorized = () => new ApiError(401, 'unauthorized', 'Please sign
 export const forbidden = (message = 'You can’t do that.') => new ApiError(403, 'forbidden', message);
 export const notFound = (what = 'That') => new ApiError(404, 'not_found', `${what} wasn’t found.`);
 export const conflict = (message: string) => new ApiError(409, 'conflict', message);
+export const tooMany = (retryAfterSec = 60, message = 'You’re doing that too often. Try again in a little while.') =>
+  new ApiError(429, 'rate_limited', message, undefined, retryAfterSec);
 
 type Auth = 'none' | 'optional' | 'required' | 'admin';
 
 interface Options {
   auth?: Auth;
-  /** e.g. { limit: 10, windowMs: 60_000 } per user (or IP when signed out). */
-  rate?: { limit: number; windowMs: number; key?: string };
+  /**
+   * e.g. { limit: 10, windowMs: 60_000 }: per account when signed in, per IP when signed out,
+   * plus a per-IP ceiling (ipLimit, default 3x limit) for signed-in calls, so one address
+   * can't rotate through many accounts. Counted in MongoDB, shared by every server process.
+   */
+  rate?: { limit: number; windowMs: number; key?: string; ipLimit?: number };
+  /**
+   * Marks a write that creates user content (posts, replies, messages, votes, …): the account
+   * must have a confirmed email, and new or high-risk accounts get stricter daily caps.
+   */
+  content?: ContentKind;
+  /**
+   * Cross-site POST/PATCH/PUT/DELETE requests are refused. Set false only for endpoints that
+   * other servers call with their own authentication (webhooks, cron).
+   */
+  sameOrigin?: boolean;
 }
 
 export interface Ctx<P = Record<string, string>> {
@@ -42,20 +64,49 @@ type Handler<P> = (ctx: Ctx<P>) => Promise<unknown>;
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Banned accounts can't post or change anything; deleted ones are signed out. */
-async function assertActive(userId: string, allowBanned = false): Promise<void> {
-  if (!/^[a-f0-9]{24}$/i.test(userId)) throw unauthorized();
-  const doc = await User.findById(userId).select('banned deletedAt').lean();
+/**
+ * Banned and quarantined accounts can't post or change anything; deleted ones are signed out,
+ * and so are sessions that signed in before an admin revoked them.
+ */
+async function assertActive(user: SessionUser, allowBanned = false): Promise<void> {
+  if (!/^[a-f0-9]{24}$/i.test(user.id)) throw unauthorized();
+  const doc = await User.findById(user.id).select('banned deletedAt quarantinedAt sessionsRevokedAt').lean();
   if (!doc || doc.deletedAt) throw new ApiError(401, 'unauthorized', 'Please sign in again.');
-  if (doc.banned && !allowBanned) throw new ApiError(403, 'account_banned', 'Your account is suspended, so it can’t post or change anything.');
+  if (doc.sessionsRevokedAt && new Date(doc.sessionsRevokedAt).getTime() > (user.signedInAt ?? 0)) {
+    throw new ApiError(401, 'session_revoked', 'Please sign in again.');
+  }
+  if ((doc.banned || doc.quarantinedAt) && !allowBanned) {
+    throw new ApiError(403, 'account_banned', 'Your account is suspended, so it can’t post or change anything.');
+  }
 }
 
 /**
- * The visitor's address. X-Real-IP comes first: Vercel and a typical nginx set it from the
- * connection, while the first X-Forwarded-For entry can be typed by the visitor.
+ * The visitor's address, believed only as far as the deployment's proxy setup allows
+ * (TRUST_PROXY_HEADER / TRUSTED_PROXY_COUNT; see lib/security/ip.ts). Never the left-most
+ * X-Forwarded-For entry, which the visitor can type.
  */
-export function clientIp(req: NextRequest): string {
-  return req.headers.get('x-real-ip')?.trim() || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+export function clientIp(req: Pick<NextRequest, 'headers'>): string {
+  return resolveClientIp((name) => req.headers.get(name), ipConfigFromEnv());
+}
+
+/** Browsers send Origin (and Sec-Fetch-Site) on every POST/PATCH/PUT/DELETE; a different site is refused. */
+export function isSameOrigin(req: NextRequest): boolean {
+  if (req.headers.get('sec-fetch-site') === 'cross-site') return false;
+  const origin = req.headers.get('origin');
+  if (!origin || origin === 'null') return origin !== 'null';
+  try {
+    const host = new URL(origin).host;
+    let site = '';
+    try {
+      site = new URL(appUrl()).host;
+    } catch {
+      // No configured site URL: the request's own host decides.
+    }
+    const allowed = new Set([req.headers.get('host') ?? '', req.nextUrl.host, site].filter(Boolean));
+    return allowed.has(host);
+  } catch {
+    return false;
+  }
 }
 
 /** Converts ObjectIds and Dates so responses are plain JSON. */
@@ -78,15 +129,42 @@ export function route<P = Record<string, string>>(handler: Handler<P>, options: 
       const user = auth === 'none' ? null : await getSessionUser();
       if ((auth === 'required' || auth === 'admin') && !user) throw unauthorized();
       if (auth === 'admin' && user?.role !== 'admin') throw forbidden('This is for admins only.');
-      // Sessions outlive a ban or a deleted account, so changes check the account itself.
-      // A banned student may still delete their own account.
-      if (user && !SAFE_METHODS.has(req.method)) await assertActive(user.id, req.method === 'DELETE' && req.nextUrl.pathname === '/api/me');
       const ip = clientIp(req);
-      if (options.rate) {
-        const key = `${options.rate.key ?? req.nextUrl.pathname}:${user?.id ?? ip}`;
-        if (!rateLimit(key, options.rate.limit, options.rate.windowMs)) {
-          throw new ApiError(429, 'rate_limited', 'You’re doing that too often. Try again in a minute.');
+      const writing = !SAFE_METHODS.has(req.method);
+      if (writing) {
+        // Cross-site requests can't change anything (CSRF), whatever the cookie settings.
+        if (options.sameOrigin !== false && !isSameOrigin(req)) {
+          logSecurityEvent({ type: 'csrf.blocked', reason: 'cross_site_write', severity: 'medium', ip, userId: user?.id, path: req.nextUrl.pathname });
+          throw forbidden('That request didn’t come from HackathonFinder.');
         }
+        const blocked = await findBlock({ ip, userId: user?.id });
+        if (blocked) {
+          logSecurityEvent({ type: 'block.hit', reason: `blocked_${blocked}`, ip, userId: user?.id, path: req.nextUrl.pathname });
+          throw forbidden('This action is temporarily blocked from your connection. Contact us if you think this is a mistake.');
+        }
+        // Sessions outlive a ban or a deleted account, so changes check the account itself.
+        // A banned student may still delete their own account.
+        if (user) await assertActive(user, req.method === 'DELETE' && req.nextUrl.pathname === '/api/me');
+      }
+      if (options.rate) {
+        const name = options.rate.key ?? req.nextUrl.pathname;
+        const rules = user
+          ? [
+              { key: `${name}:u:${user.id}`, limit: options.rate.limit, windowMs: options.rate.windowMs },
+              { key: `${name}:ip:${ip}`, limit: options.rate.ipLimit ?? options.rate.limit * 3, windowMs: options.rate.windowMs },
+            ]
+          : [{ key: `${name}:ip:${ip}`, limit: options.rate.ipLimit ?? options.rate.limit, windowMs: options.rate.windowMs }];
+        for (const rule of rules) {
+          const result = await hit(rule);
+          if (!result.allowed) {
+            logSecurityEvent({ type: 'rate_limited', reason: name.slice(0, 60), ip, userId: user?.id, path: req.nextUrl.pathname, meta: { limit: rule.limit, windowMs: rule.windowMs } });
+            throw tooMany(result.retryAfterSec);
+          }
+        }
+      }
+      if (options.content && writing) {
+        if (!user) throw unauthorized();
+        await assertCanCreate(user.id, options.content, ip);
       }
       const params = (context?.params ? await context.params : undefined) ?? ({} as P);
       const result = await handler({ req, params, user, ip });
@@ -100,7 +178,8 @@ export function route<P = Record<string, string>>(handler: Handler<P>, options: 
 
 export function errorResponse(err: unknown): NextResponse {
   if (err instanceof ApiError) {
-    return NextResponse.json({ error: { code: err.code, message: err.message, fields: err.fields } }, { status: err.status });
+    const headers = err.retryAfterSec ? { 'Retry-After': String(err.retryAfterSec) } : undefined;
+    return NextResponse.json({ error: { code: err.code, message: err.message, fields: err.fields } }, { status: err.status, headers });
   }
   if (err instanceof DbNotConfiguredError) {
     return NextResponse.json(

@@ -45,7 +45,7 @@ export default function MobileRegisterBar({ slug, title, open, when, deadline, h
           </div>
           <SaveButton slug={slug} title={title} size="lg" className="shrink-0" />
           {open ? (
-            <a href={`/go/${slug}`} target="_blank" rel="noopener noreferrer" className="btn-primary h-11 shrink-0 px-4">
+            <a href={`/go/${slug}`} target="_blank" rel="nofollow noopener noreferrer" className="btn-primary h-11 shrink-0 px-4">
               Register
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>

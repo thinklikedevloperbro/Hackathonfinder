@@ -31,7 +31,7 @@ pnpm dev                  # starts a local MongoDB (data in .data/mongo), sets i
 and index. There is no sample data: listings come from the discovery agents (`pnpm agents:run`) and student
 submissions. Set `MONGODB_URI` in `.env` to use MongoDB Atlas instead.
 
-Accounts can use email + password or one tap from Google/GitHub. Email sign-ups get a 4-digit code that
+Accounts can use email + password or one tap from Google/GitHub. Email sign-ups get a 6-digit code that
 must be entered before the first sign-in; social sign-ins are confirmed by the provider and create a
 free account automatically for first-time visitors. The "Continue with Google/GitHub" buttons appear as
 soon as their keys are set (see the table below). Emails (OTP, password reset, reminders, digest and
@@ -47,7 +47,7 @@ One `.env` at the repo root serves the website, the agents and the scripts. Ever
 | Feature | Variables | Without them |
 |---|---|---|
 | Database | `MONGODB_URI` | `pnpm dev` runs a local MongoDB |
-| Sign-in | `NEXTAUTH_URL`, `NEXTAUTH_SECRET` (required in production) | Email and password work locally; a 4-digit OTP confirms the address |
+| Sign-in | `NEXTAUTH_URL`, `NEXTAUTH_SECRET` (required in production) | Email and password work locally; a 6-digit OTP confirms the address |
 | Google login | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Button hidden; callback URI: `<NEXTAUTH_URL>/api/auth/callback/google` |
 | GitHub login | `GITHUB_ID`, `GITHUB_SECRET` | Button hidden; callback URL: `<NEXTAUTH_URL>/api/auth/callback/github` |
 | Admins | `ADMIN_EMAILS` | Nobody gets the admin role |

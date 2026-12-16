@@ -15,7 +15,7 @@ export const GET = route(
       target.searchParams.set('verified', 'expired');
       return NextResponse.redirect(target);
     }
-    const doc = await User.findByIdAndUpdate(userId, { $set: { emailVerified: new Date() } }, { new: true }).select('email emailVerified').lean();
+    const doc = await User.findByIdAndUpdate(userId, { $set: { emailVerified: new Date() } }, { returnDocument: 'after' }).select('email emailVerified').lean();
     // A confirmed ADMIN_EMAILS address becomes an admin now, not at sign-up.
     if (grantsAdmin(doc)) await User.updateOne({ _id: userId }, { $set: { role: 'admin' } });
     target.searchParams.set('verified', '1');

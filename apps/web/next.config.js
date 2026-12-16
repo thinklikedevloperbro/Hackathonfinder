@@ -37,6 +37,16 @@ const nextConfig = {
       { source: '/hackathons-near-me', destination: '/near-me', permanent: true },
       // The events page started out at /tech-events.
       { source: '/tech-events', destination: '/events', permanent: true },
+      // One address for the whole site: hackathonfinder.in → www. Without this the apex served
+      // every page too (200), so search engines saw two copies and split their signals.
+      // `missing` guards against a loop if a proxy ever forwards www visits with the bare Host.
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'hackathonfinder.in' }],
+        missing: [{ type: 'header', key: 'x-forwarded-host', value: 'www.hackathonfinder.in' }],
+        destination: 'https://www.hackathonfinder.in/:path*',
+        permanent: true,
+      },
     ];
   },
   async headers() {
@@ -46,10 +56,16 @@ const nextConfig = {
         source: '/photos/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],
       },
+      // Account, auth and admin answers are personal: never stored by browsers or shared caches.
+      ...['/api/auth/:path*', '/api/me', '/api/me/:path*', '/api/admin/:path*', '/api/messages/:path*'].map((source) => ({
+        source,
+        headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
+      })),
       {
         source: '/:path*',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // "Near me" needs geolocation; nothing needs the camera or microphone.
@@ -57,6 +73,7 @@ const nextConfig = {
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
           // No plugins, no <base> hijacking, and no framing by other sites. Scripts aren't
           // restricted here because Next.js inlines its own.
+          // form-action is not set: OAuth sign-in redirects through Google and GitHub after a form post.
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
           ...(process.env.NODE_ENV === 'production'
             ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' }]

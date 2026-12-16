@@ -1,35 +1,70 @@
 import { z } from 'zod';
-import { User } from '@hackathonfinder/db';
-import { badRequest, conflict, readBody, route } from '@/server/api';
-import { issueOtp } from '@/server/otp';
-import { hashPassword, passwordProblem, uniqueHandle } from '@/server/users';
+import { badRequest, readBody, route, tooMany } from '@/server/api';
+import { codeEmailAllowed } from '@/server/otp';
+import { startRegistration } from '@/server/registration';
+import { logSecurityEvent } from '@/server/security/events';
+import { deviceField, emailField, guardPublicAuth, honeypotField } from '@/server/security/publicAuth';
+import { passwordProblem } from '@/server/users';
+import { isDisposableEmail } from '@/lib/security/email';
+import { cleanText, detectThreats, evidenceExcerpt, nameProblem } from '@/lib/security/input';
 
 const Body = z.object({
-  name: z.string().trim().min(2, 'Add your name.').max(80),
-  email: z.string().trim().toLowerCase().email('Add a valid email.'),
-  password: z.string().min(1, 'Choose a password.'),
+  name: z.string().max(200, 'Use at most 60 characters.'),
+  email: emailField,
+  password: z.string().min(1, 'Choose a password.').max(200),
+  website2: honeypotField,
+  deviceId: deviceField,
 });
 
-/** Creates an email-and-password account and emails a 4-digit code. Verification happens before sign-in. */
+/**
+ * Step one of email+password sign-up. Nothing is created except a PendingRegistration; the
+ * account (and its public profile) only exists once the emailed code is entered. The answer is
+ * the same whether or not the address already has an account.
+ */
 export const POST = route(
-  async ({ req }) => {
+  async ({ req, ip }) => {
     const body = await readBody(req, Body);
+    const path = req.nextUrl.pathname;
+    const device = body.deviceId;
+    await guardPublicAuth({ action: 'register', ip, path, email: body.email, device });
+
+    // Bot trap: answer exactly like a real sign-up, but create nothing and send nothing.
+    if (body.website2?.trim()) {
+      logSecurityEvent({ type: 'registration.blocked', reason: 'honeypot', severity: 'medium', ip, email: body.email, device, path });
+      return { ok: true, requiresVerification: true, email: body.email, mailSent: true, resendAfter: 60 };
+    }
+
+    const threats = detectThreats(body.name);
+    if (threats.length) {
+      logSecurityEvent({ type: 'registration.blocked', reason: threats[0], severity: 'medium', ip, email: body.email, device, path, meta: { field: 'name', threats, excerpt: evidenceExcerpt(body.name) } });
+    }
+    const nameIssue = nameProblem(body.name);
+    if (nameIssue) throw badRequest(nameIssue, { name: nameIssue });
+
+    if (isDisposableEmail(body.email)) {
+      logSecurityEvent({ type: 'registration.blocked', reason: 'disposable_email', severity: 'medium', ip, email: body.email, device, path });
+      const message = 'Please use a permanent email address (your college or personal email). Temporary inboxes aren’t accepted.';
+      throw badRequest(message, { email: message });
+    }
+
     const problem = passwordProblem(body.password);
     if (problem) throw badRequest(problem, { password: problem });
-    if (await User.exists({ email: body.email })) {
-      throw conflict('An account with this email already exists. Sign in instead, or reset your password.');
+
+    if (!(await codeEmailAllowed(body.email))) {
+      logSecurityEvent({ type: 'rate_limited', reason: 'otp_mailbox', severity: 'medium', ip, email: body.email, path });
+      throw tooMany(3600, 'We’ve sent several codes to this address already. Please wait an hour and try again.');
     }
-    const user = await User.create({
-      name: body.name,
+
+    const result = await startRegistration({
+      name: cleanText(body.name),
       email: body.email,
-      passwordHash: await hashPassword(body.password),
-      handle: await uniqueHandle(body.name),
-      // Always a student: an ADMIN_EMAILS address is promoted only after the email is confirmed.
-      role: 'student',
+      password: body.password,
+      ip,
+      userAgent: req.headers.get('user-agent'),
+      device,
     });
-    const sent = await issueOtp(body.email);
-    if (sent !== 'sent') console.error('[register] Could not email the verification code:', sent);
-    return { ok: true, handle: user.handle, requiresVerification: true, email: body.email, mailSent: sent === 'sent' };
+    if (result.status === 'send_failed') console.error('[register] Could not email the verification code.');
+    return { ok: true, requiresVerification: true, email: body.email, mailSent: result.status !== 'send_failed', resendAfter: result.resendAfter };
   },
-  { auth: 'none', rate: { limit: 5, windowMs: 60 * 60 * 1000, key: 'register' } }
+  { auth: 'none' }
 );

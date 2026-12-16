@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { pageMetadata } from '@/lib/seo';
+import { keywordsWithYear, pageMetadata, withYear } from '@/lib/seo';
 import Explorer from '@/components/hackathon/Explorer';
 import { PageHero } from '@/components/ui';
 import { isTechEvent } from '@hackathonfinder/shared';
@@ -9,12 +9,15 @@ import { parseFilters } from '@/lib/filters';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Upcoming Hackathons 2026: Online & In Person',
-  description: 'Every open hackathon in one place: search by city, online or offline, deadline, team size, prize, fee, theme and eligibility. Updated twice a day.',
-  path: '/hackathons',
-  keywords: ['upcoming hackathons', 'hackathons near me', 'hackathons 2026', 'online hackathons', 'offline hackathons', 'hackathons for students', 'coding competitions'],
-});
+// Per request, so the year rolls over without a deploy ("2026–27" from October).
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    title: withYear('Upcoming Hackathons {year}: Online & In Person'),
+    description: 'Every open hackathon in one place: search by city, online or offline, deadline, team size, prize, fee, theme and eligibility. Updated twice a day.',
+    path: '/hackathons',
+    keywords: keywordsWithYear(['upcoming hackathons', 'hackathons near me', 'hackathons {year}', 'online hackathons', 'offline hackathons', 'hackathons for students', 'coding competitions']),
+  });
+}
 
 export default async function HackathonsPage(
   props: {

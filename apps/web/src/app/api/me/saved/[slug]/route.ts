@@ -13,13 +13,13 @@ export const PUT = route<{ slug: string }>(
     const before = await SavedEvent.findOneAndUpdate(
       { userId: user!.id, hackathonSlug: params.slug },
       { $set: { status } },
-      { upsert: true, new: false }
+      { upsert: true, returnDocument: 'before' }
     ).lean();
     if (!before) await Hackathon.updateOne({ slug: params.slug }, { $inc: { 'stats.saves': 1 } });
     if (!before || before.status !== status) await logActivity(user!.id, status, event.title, `/hackathons/${event.slug}`);
     return { slug: params.slug, status };
   },
-  { auth: 'required', rate: { limit: 60, windowMs: 60_000 } }
+  { auth: 'required', rate: { limit: 60, windowMs: 60_000 }, content: 'save' }
 );
 
 export const DELETE = route<{ slug: string }>(

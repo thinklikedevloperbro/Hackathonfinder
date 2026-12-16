@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
@@ -9,6 +9,7 @@ import { authErrorMessage, withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
 import OAuthButtons, { type AvailableProviders } from './OAuthButtons';
 import PasswordField from './PasswordField';
+import { getDeviceId, warmDeviceId } from '@/lib/deviceId';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -26,6 +27,7 @@ export default function LoginForm({
 }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
+  useEffect(() => warmDeviceId(), []);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [unverified, setUnverified] = useState(false);
@@ -47,7 +49,7 @@ export default function LoginForm({
     setError(null);
     setUnverified(false);
     try {
-      const res = await signIn('credentials', { redirect: false, email: email.trim(), password });
+      const res = await signIn('credentials', { redirect: false, email: email.trim(), password, deviceId: (await getDeviceId()) ?? '' });
       if (!res || res.error) {
         setUnverified(res?.error === 'EmailNotVerified');
         setError(authErrorMessage(res?.error ?? 'Default'));

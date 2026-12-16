@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@hackathonfinder/shared": "workspace:*",
-    "mongoose": "^9.11.3"
+    "mongoose": "^9.13.4"
   },
   "devDependencies": {
     "@types/node": "^20",

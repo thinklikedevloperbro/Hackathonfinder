@@ -49,7 +49,7 @@ export function authErrorMessage(code: string | null | undefined): string | null
     case 'AccountBanned':
       return 'This account has been suspended. If you think that’s a mistake, write to us from the email on your account.';
     case 'EmailNotVerified':
-      return 'Confirm your email with the 4-digit code we sent, then sign in again.';
+      return 'Confirm your email with the 6-digit code we sent, then sign in again.';
     case 'OAuthAccountNotLinked':
       return 'This email is already linked to another sign-in method. Sign in the way you did before.';
     case 'AccessDenied':

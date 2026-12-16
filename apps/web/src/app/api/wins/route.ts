@@ -13,5 +13,5 @@ export const POST = route(
     const { body, cover } = await readWinRequest(req, NewWinSchema);
     return { win: await createWin(user!, body, cover, ip) };
   },
-  { auth: 'required', rate: { limit: 5, windowMs: 60 * 60_000, key: 'win-post' } }
+  { auth: 'required', rate: { limit: 5, windowMs: 60 * 60_000, key: 'win-post' }, content: 'win' }
 );

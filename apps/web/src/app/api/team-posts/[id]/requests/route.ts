@@ -11,5 +11,5 @@ export const POST = route<{ id: string }>(
     const { message } = await readBody(req, Body);
     return { request: await requestToJoin(user!, params.id, message, ip) };
   },
-  { auth: 'required', rate: { limit: 30, windowMs: 60 * 60_000, key: 'team-request' } }
+  { auth: 'required', rate: { limit: 30, windowMs: 60 * 60_000, key: 'team-request' }, content: 'team-request' }
 );

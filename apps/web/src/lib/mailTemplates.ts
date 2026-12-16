@@ -108,9 +108,16 @@ export function isMailTemplateId(value: string): value is MailTemplateId {
 
 /** Personalises a subject or body. Unknown placeholders are left alone. */
 export function personalize(text: string, user: { name?: string | null; handle?: string | null }): string {
-  const firstName = user.name?.trim().split(/\s+/)[0] || user.handle || 'there';
-  const handle = user.handle ? `@${user.handle}` : 'your profile';
-  return text.replace(/\{\{name\}\}/g, firstName).replace(/\{\{handle\}\}/g, handle);
+  // A name is user-typed: it must never contain placeholders ({{hackathons}}, {{handle}}) or
+  // markup that a later step would expand, so only letters, digits and simple punctuation stay.
+  const first = (user.name ?? '').trim().split(/\s+/)[0] ?? '';
+  // A first word with anything but letters, digits and . ' ’ - isn't a name: use the handle instead.
+  const safeFirst = /^[\p{L}\p{M}\p{N}.'’-]{1,40}$/u.test(first) ? first : '';
+  const safeHandle = /^[a-z0-9-]{1,30}$/.test(user.handle ?? '') ? user.handle : '';
+  const firstName = safeFirst || safeHandle || 'there';
+  const handle = safeHandle ? `@${safeHandle}` : 'your profile';
+  // One pass, so a substituted value is never scanned for placeholders again.
+  return text.replace(/\{\{(name|handle)\}\}/g, (_m, key: string) => (key === 'name' ? firstName : handle));
 }
 
 export function templateById(id: string): MailTemplate | undefined {

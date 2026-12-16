@@ -50,6 +50,16 @@ export interface IUser {
   joinedAt: Date;
   lastLoginAt?: Date;
   banned?: boolean;
+  /** Sessions that signed in before this are ended (admin "revoke sessions", suspension). */
+  sessionsRevokedAt?: Date | null;
+  /** Held for investigation: treated as banned, content hidden, evidence kept. Never deleted automatically. */
+  quarantinedAt?: Date | null;
+  quarantineReason?: string;
+  /** Sign-up risk score (0–100) and its reasons; high scores get stricter new-account limits. */
+  riskScore?: number;
+  riskReasons?: string[];
+  /** HMAC of the browser's FingerprintJS visitor id at sign-up, to spot many accounts from one device. */
+  signupDeviceHash?: string;
   /** Set when the student deletes their account; personal fields are cleared. */
   deletedAt?: Date | null;
   createdAt: Date;
@@ -98,6 +108,12 @@ const userSchema = new Schema<IUser>(
     joinedAt: { type: Date, default: () => new Date() },
     lastLoginAt: Date,
     banned: Boolean,
+    sessionsRevokedAt: { type: Date, default: null },
+    quarantinedAt: { type: Date, default: null },
+    quarantineReason: { type: String, maxlength: 300 },
+    riskScore: { type: Number, default: 0 },
+    riskReasons: { type: [String], default: undefined },
+    signupDeviceHash: { type: String, select: false },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
@@ -111,5 +127,8 @@ userSchema.index({ city: 1, lookingForTeam: 1 });
 // Team Finder hides banned and deleted accounts on every list (server/teams.ts hiddenUserIds).
 userSchema.index({ banned: 1 });
 userSchema.index({ deletedAt: 1 });
+userSchema.index({ quarantinedAt: 1 }, { sparse: true });
+userSchema.index({ createdAt: -1 });
+userSchema.index({ signupDeviceHash: 1 }, { sparse: true });
 
 export const User = defineModel<IUser>('User', userSchema);

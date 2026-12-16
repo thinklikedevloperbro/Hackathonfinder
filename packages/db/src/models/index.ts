@@ -12,6 +12,7 @@ import { AnalyticsEvent, PageView } from './analytics';
 import { GeoCache } from './geo';
 import { AdminAction } from './audit';
 import { SiteSetting } from './settings';
+import { PendingRegistration, RateLimitBucket, SecurityBlock, SecurityEvent } from './security';
 
 export * from './Hackathon';
 export * from './User';
@@ -27,6 +28,7 @@ export * from './analytics';
 export * from './geo';
 export * from './audit';
 export * from './settings';
+export * from './security';
 
 export const ALL_MODELS = [
   User,
@@ -59,4 +61,8 @@ export const ALL_MODELS = [
   GeoCache,
   AdminAction,
   SiteSetting,
+  RateLimitBucket,
+  PendingRegistration,
+  SecurityEvent,
+  SecurityBlock,
 ];

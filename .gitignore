@@ -75,3 +75,9 @@ apps/web/public/uploads/
 # graphify knowledge graph (generated locally; rebuild with /graphify)
 graphify-out/
 .graphify_python
+
+# Security investigation evidence (contains account details; never commit)
+security-evidence/
+
+# Raw Google Search Console exports (analyse locally; findings go in docs/seo/)
+*-Performance-on-Search-*/

@@ -7,5 +7,5 @@ export const POST = route<{ slug: string }>(
     const { body } = await readBody(req, ReplySchema);
     return { reply: await addReply(params.slug, user!, body, ip) };
   },
-  { auth: 'required', rate: { limit: 15, windowMs: 10 * 60_000, key: 'reply-post' } }
+  { auth: 'required', rate: { limit: 15, windowMs: 10 * 60_000, key: 'reply-post' }, content: 'reply' }
 );

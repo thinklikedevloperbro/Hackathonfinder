@@ -8,7 +8,14 @@ import { connectDb, isDbConfigured, User, type Role } from '@hackathonfinder/db'
 import { recordSignIn } from './analytics';
 import { appUrl } from './appUrl';
 import { enrollOnSignIn } from './mailAutomation';
-import { rateLimit } from './rateLimit';
+import { resolveClientIp, ipConfigFromEnv } from '@/lib/security/ip';
+import { canonicalEmail } from '@/lib/security/email';
+import { cleanText, nameProblem } from '@/lib/security/input';
+import { limitAll, lockedFor, lockFor, peekAll } from './rateLimit';
+import { pendingPasswordMatches } from './registration';
+import { findBlock } from './security/blocks';
+import { cleanDeviceId, hashDevice } from './security/keys';
+import { logSecurityEvent } from './security/events';
 import { checkPassword, grantsAdmin, uniqueHandle } from './users';
 
 // Keep NextAuth's OAuth URLs on the same public host users are visiting. In
@@ -22,6 +29,8 @@ export interface SessionUser {
   email: string;
   image?: string;
   role: Role;
+  /** When this session signed in (ms): sessions older than an admin revocation are ended. */
+  signedInAt?: number;
 }
 
 declare module 'next-auth' {
@@ -39,11 +48,13 @@ declare module 'next-auth/jwt' {
     checkedAt?: number;
     /** The account's passwordChangedAt when this session signed in (ms; 0 = never changed). */
     pwdAt?: number;
+    /** When this session signed in (ms). */
+    sat?: number;
   }
 }
 
-/** How often a signed-in session is re-checked, so a ban or a deleted account takes effect within a minute. */
-const RECHECK_MS = 60_000;
+/** How often a signed-in session is re-checked, so a ban, a revoked session or a deleted account takes effect within 30 seconds (writes check at once). */
+const RECHECK_MS = 30_000;
 
 /** One sign-in keeps the session alive for a year on the same device; the client rolls the cookie every 15 minutes. */
 const SESSION_MAX_AGE = 365 * 24 * 60 * 60;
@@ -64,27 +75,63 @@ function providers(): NextAuthOptions['providers'] {
     CredentialsProvider({
       id: 'credentials',
       name: 'Email and password',
-      credentials: { email: { type: 'email' }, password: { type: 'password' } },
+      credentials: { email: { type: 'email' }, password: { type: 'password' }, deviceId: { type: 'text' } },
       async authorize(credentials, req) {
-        const email = credentials?.email?.trim().toLowerCase();
-        const password = credentials?.password ?? '';
+        const email = credentials?.email?.normalize('NFKC').trim().toLowerCase().slice(0, 254);
+        const password = (credentials?.password ?? '').slice(0, 200);
         if (!email || !password) return null;
-        // Password guessing: 10 tries per account and 30 per address every 15 minutes.
         const headers = (req?.headers ?? {}) as Record<string, string | undefined>;
-        const ip = headers['x-real-ip'] || headers['x-forwarded-for']?.split(',')[0]?.trim() || 'local';
-        if (!rateLimit(`login:${email}`, 10, 15 * 60_000) || !rateLimit(`login-ip:${ip}`, 30, 15 * 60_000)) {
+        const ip = resolveClientIp((name) => headers[name], ipConfigFromEnv());
+        const account = canonicalEmail(email) || email;
+        const device = cleanDeviceId(credentials?.deviceId) || undefined;
+        // Password guessing, counted in MongoDB across every server process. Only FAILED
+        // sign-ins count, so students sharing one college or mobile IP never lock each other
+        // out by signing in normally: 10 wrong passwords per account and 30 per IP every
+        // 15 minutes, 100 per IP a day, then a 15-minute cooldown for that account.
+        if ((await lockedFor(`login:${account}`)) > 0) throw new Error('TooManyAttempts');
+        const loginRules = [
+          { key: `login:acct:${account}`, limit: 10, windowMs: 15 * 60_000 },
+          { key: `login:ip:${ip}`, limit: 30, windowMs: 15 * 60_000 },
+          { key: `login:ip-day:${ip}`, limit: 100, windowMs: 24 * 60 * 60_000 },
+          // One browser trying many accounts (credential stuffing through rotating proxies).
+          ...(device ? [{ key: `login:dev:${hashDevice(device).slice(0, 32)}`, limit: 20, windowMs: 15 * 60_000 }] : []),
+        ];
+        const refuse = async (key?: string) => {
+          if (key?.startsWith('login:acct:')) await lockFor(`login:${account}`, 15 * 60_000);
+          logSecurityEvent({ type: 'login.locked', reason: key?.split(':')[1] ?? 'limit', severity: 'medium', ip, email, device });
+        };
+        const limited = await peekAll(loginRules);
+        if (!limited.allowed) {
+          await refuse(limited.key);
+          throw new Error('TooManyAttempts');
+        }
+        /** Counts one failed attempt against every rule; locks the account once its limit is passed. */
+        const countFailure = async () => {
+          const after = await limitAll(loginRules);
+          if (!after.allowed) await refuse(after.key);
+        };
+        if (await findBlock({ ip, email, device })) {
+          logSecurityEvent({ type: 'block.hit', reason: 'login_blocked', ip, email });
           throw new Error('TooManyAttempts');
         }
         await connectDb();
         const user = await User.findOne({ email, deletedAt: null }).select('+passwordHash');
         if (!user?.passwordHash || user.isSample) {
+          // A sign-up that hasn't entered its code yet: with the right password, say so (and only then).
+          if (!user && (await pendingPasswordMatches(email, password))) throw new Error('EmailNotVerified');
           // Same work as a real check, so the response time doesn't reveal who has an account.
           await checkPassword(password, DUMMY_HASH);
+          await countFailure();
+          logSecurityEvent({ type: 'login.failed', reason: 'unknown_account', severity: 'info', ip, email, device });
           return null;
         }
-        if (!(await checkPassword(password, user.passwordHash))) return null;
+        if (!(await checkPassword(password, user.passwordHash))) {
+          await countFailure();
+          logSecurityEvent({ type: 'login.failed', reason: 'wrong_password', severity: 'info', ip, email, device, userId: String(user._id) });
+          return null;
+        }
         // Only told after the right password, so it can't reveal who has an account.
-        if (user.banned) throw new Error('AccountBanned');
+        if (user.banned || user.quarantinedAt) throw new Error('AccountBanned');
         // Only email+password signups need the OTP. OAuth users are confirmed by their provider
         // in signIn() and are already marked verified in the database, so they log in directly.
         if (!user.emailVerified) throw new Error('EmailNotVerified');
@@ -139,11 +186,14 @@ async function upsertOAuthUser(input: { provider: string; providerAccountId: str
     (email ? await User.findOne({ email }) : null);
 
   if (!user) {
+    // Provider names are user-typed too: anything that isn't a plain name falls back to "Student".
+    const providerName = cleanText(input.name ?? '').slice(0, 60);
+    const name = providerName && !nameProblem(providerName) ? providerName : 'Student';
     user = await User.create({
       email,
       emailVerified: email ? new Date() : null,
-      name: input.name?.trim() || email?.split('@')[0] || 'Student',
-      handle: await uniqueHandle(input.name || email?.split('@')[0] || 'student'),
+      name,
+      handle: await uniqueHandle(name === 'Student' ? email?.split('@')[0] || 'student' : name),
       image: input.image ?? undefined,
       role: grantsAdmin({ email, emailVerified: email ? new Date() : null }) ? 'admin' : 'student',
       providers: [{ provider: input.provider, providerAccountId: input.providerAccountId }],
@@ -176,6 +226,7 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account, profile }) {
       if (!isDbConfigured()) return false;
       if (account && account.provider !== 'credentials') {
+        if (user.email && (await findBlock({ email: user.email }))) return false;
         const dbUser = await upsertOAuthUser({
           provider: account.provider,
           providerAccountId: account.providerAccountId,
@@ -184,7 +235,7 @@ export const authOptions: NextAuthOptions = {
           name: user.name,
           image: user.image,
         });
-        if (dbUser.banned || dbUser.deletedAt) return false;
+        if (dbUser.banned || dbUser.quarantinedAt || dbUser.deletedAt) return false;
         // Hand the database id to the jwt callback.
         user.id = String(dbUser._id);
       }
@@ -199,12 +250,18 @@ export const authOptions: NextAuthOptions = {
         if (id) {
           await connectDb();
           const dbUser = await User.findById(id).lean();
-          // A deleted or banned account stops being signed in at its next refresh.
-          if (!dbUser || dbUser.deletedAt || dbUser.banned) return {};
+          // A deleted, banned or quarantined account stops being signed in at its next refresh.
+          if (!dbUser || dbUser.deletedAt || dbUser.banned || dbUser.quarantinedAt) return {};
           // A password change or reset ends sessions that signed in before it.
           const pwdAt = dbUser.passwordChangedAt ? new Date(dbUser.passwordChangedAt).getTime() : 0;
-          if (user?.id) token.pwdAt = pwdAt;
-          else if (pwdAt > (token.pwdAt ?? 0)) return {};
+          if (user?.id) {
+            token.pwdAt = pwdAt;
+            token.sat = Date.now();
+          } else if (pwdAt > (token.pwdAt ?? 0)) return {};
+          // An admin "revoke sessions" ends every session that signed in before it. Sessions from
+          // before this field existed have no sign-in time and count as older.
+          const revokedAt = dbUser.sessionsRevokedAt ? new Date(dbUser.sessionsRevokedAt).getTime() : 0;
+          if (revokedAt && revokedAt > (token.sat ?? 0)) return {};
           token.uid = String(dbUser._id);
           token.handle = dbUser.handle;
           token.role = grantsAdmin(dbUser) ? 'admin' : dbUser.role;
@@ -224,6 +281,7 @@ export const authOptions: NextAuthOptions = {
         email: token.email ?? '',
         image: token.picture ?? undefined,
         role: token.role ?? 'student',
+        signedInAt: token.sat ?? 0,
       };
       return session;
     },

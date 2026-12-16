@@ -1,4 +1,4 @@
-import { prizeInInr, themeName } from '@hackathonfinder/shared';
+import { cityName, prizeInInr, themeName } from '@hackathonfinder/shared';
 import type { Filters } from './filters';
 import { formatDay } from './format';
 import type { HackathonView } from './hackathons';
@@ -63,10 +63,10 @@ const howToStart = (topic: string) =>
 export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
   online: {
     path: '/online-hackathons',
-    metaTitle: 'Online Hackathons 2026: Join From Anywhere',
+    metaTitle: 'Online Hackathons {year}: Join From Anywhere',
     metaDescription:
       'Online hackathons open for registration now. Compare deadlines, themes, prizes and team sizes, and join from anywhere in India or abroad. Free to search.',
-    keywords: ['online hackathons', 'online hackathons 2026', 'virtual hackathons', 'remote hackathons', 'online hackathons for students', 'international online hackathons'],
+    keywords: ['online hackathons', 'online hackathons {year}', 'virtual hackathons', 'remote hackathons', 'online hackathons for students', 'international online hackathons'],
     heroTitle: 'Online',
     heroAccent: 'hackathons',
     heroIntro: (count) =>
@@ -118,6 +118,10 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
             q: 'How do online hackathons judge projects?',
             a: 'Most ask for a short demo video, a repository and sometimes a written summary. Judges score the idea, how well the demo works, technical execution and the presentation. A clear three-minute video that shows the problem and the working flow usually beats a long list of unfinished features.',
           },
+          {
+            q: 'Do online hackathons give certificates?',
+            a: 'Many do. A common pattern is a participation certificate for every team that submits a project, and merit certificates for winners and finalists. It is not universal, so check the rewards or prizes section of each listing before you register if a certificate matters to you.',
+          },
         ],
       };
     },
@@ -125,7 +129,7 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
 
   'in-person': {
     path: '/in-person-hackathons',
-    metaTitle: 'In-Person Hackathons 2026: Offline & Hybrid Events',
+    metaTitle: 'In-Person Hackathons {year}: Offline & Hybrid Events',
     metaDescription:
       'Offline and hybrid hackathons open for registration. Find in-person events by city, deadline, theme and prize, and meet builders near you.',
     keywords: ['in person hackathons', 'offline hackathons', 'hybrid hackathons', 'offline hackathons near me', 'college hackathons offline', 'hackathons in india offline'],
@@ -185,10 +189,10 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
 
   free: {
     path: '/free-hackathons',
-    metaTitle: 'Free Hackathons 2026: No Entry Fee, Open Now',
+    metaTitle: 'Free Hackathons {year}: No Entry Fee, Open Now',
     metaDescription:
       'Free hackathons open for registration. Compare deadlines, themes, prizes and team sizes, and enter without paying an entry fee. Free for students to search.',
-    keywords: ['free hackathons', 'free hackathons 2026', 'hackathons with no entry fee', 'free online hackathons', 'free hackathons for students', 'free coding competitions'],
+    keywords: ['free hackathons', 'free hackathons {year}', 'hackathons with no entry fee', 'free online hackathons', 'free hackathons for students', 'free coding competitions'],
     heroTitle: 'Free',
     heroAccent: 'hackathons',
     heroIntro: (count) =>
@@ -244,10 +248,10 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
 
   prizes: {
     path: '/hackathons-with-prizes',
-    metaTitle: 'Hackathons With Prizes 2026: Cash & Internships',
+    metaTitle: 'Hackathons With Prizes {year}: Cash & Internships',
     metaDescription:
       'Hackathons with cash prizes, internships and credits, open now. Compare prize pools, deadlines, themes and team sizes, and pick an event worth your weekend.',
-    keywords: ['hackathons with prizes', 'hackathons with cash prizes', 'hackathon prize money', 'high prize hackathons', 'hackathons with internships', 'hackathons with prizes 2026'],
+    keywords: ['hackathons with prizes', 'hackathons with cash prizes', 'hackathon prize money', 'high prize hackathons', 'hackathons with internships', 'hackathons with prizes {year}'],
     heroTitle: 'Hackathons with',
     heroAccent: 'prizes',
     heroIntro: (count) =>
@@ -303,10 +307,10 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
 
   beginner: {
     path: '/beginner-friendly-hackathons',
-    metaTitle: 'Beginner-Friendly Hackathons 2026: Start Here',
+    metaTitle: 'Beginner-Friendly Hackathons {year}: Start Here',
     metaDescription:
       'Beginner-friendly hackathons open now. Events that welcome first-timers, with mentors, workshops and realistic team sizes. Free to search.',
-    keywords: ['beginner friendly hackathons', 'hackathons for beginners', 'first hackathon', 'easy hackathons for students', 'beginner hackathons 2026', 'hackathons for first time participants'],
+    keywords: ['beginner friendly hackathons', 'hackathons for beginners', 'first hackathon', 'easy hackathons for students', 'beginner hackathons {year}', 'hackathons for first time participants'],
     heroTitle: 'Beginner-friendly',
     heroAccent: 'hackathons',
     heroIntro: (count) =>
@@ -423,7 +427,7 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
     metaTitle: 'New Hackathons: Just Added This Week',
     metaDescription:
       'The newest hackathons added to HackathonFinder. Freshly announced events, sorted by when we listed them, with deadlines, themes and prizes.',
-    keywords: ['new hackathons', 'newly added hackathons', 'latest hackathons', 'recently announced hackathons', 'new hackathons 2026', 'just announced hackathons'],
+    keywords: ['new hackathons', 'newly added hackathons', 'latest hackathons', 'recently announced hackathons', 'new hackathons {year}', 'just announced hackathons'],
     heroTitle: 'New',
     heroAccent: 'hackathons',
     heroIntro: (count) =>
@@ -475,10 +479,10 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
   },
   tech: {
     path: '/events',
-    metaTitle: 'Coding & Tech Events in India 2026: DevFests, Meetups, Workshops',
+    metaTitle: 'Tech Events in India {year}: DevFests, Meetups, Workshops',
     metaDescription:
       'Upcoming coding and tech events in India: DevFests, GDG and AI meetups, coding workshops, study jams and developer conferences, with dates, venues and the official RSVP link.',
-    keywords: ['coding events in india', 'tech events in india', 'devfest 2026', 'gdg events', 'developer meetups', 'tech meetups near me', 'tech conferences india', 'ai meetups', 'coding workshops'],
+    keywords: ['coding events in india', 'tech events in india', 'devfest {year}', 'gdg events', 'developer meetups', 'tech meetups near me', 'tech conferences india', 'ai meetups', 'coding workshops'],
     heroTitle: 'Coding & tech',
     heroAccent: 'events',
     heroIntro: (count) =>
@@ -498,6 +502,22 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
       const cities = citiesOf(open, 4);
       const free = open.filter((h) => h.fee === 0).length;
       const next = [...open].sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate))[0];
+      // Students search DevFests by city ("devfest gurugram", "google devfest surat"): name them.
+      const devfests = open
+        .filter((h) => /dev\s?fest/i.test(h.title))
+        .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate))
+        .slice(0, 8);
+      const devfestLine = devfests.length
+        ? `Upcoming Google DevFests: ${join(devfests.map((h) => `${h.title} on ${formatDay(h.startDate)}${h.mode === 'online' ? ' (online)' : h.city ? ` in ${cityName(h.city, h.cityName)}` : ''}`))}. DevFests are community-run Google developer festivals, usually free, organised by local GDG chapters, with talks, workshops and often a hackathon.`
+        : '';
+      // GDG chapter events other than DevFests ("gdg hyderabad events", "gdg chennai upcoming events").
+      const gdg = open
+        .filter((h) => /\bgdg\b|google developer group/i.test(h.title) && !/dev\s?fest/i.test(h.title))
+        .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate))
+        .slice(0, 8);
+      const gdgLine = gdg.length
+        ? `GDG events coming up: ${join(gdg.map((h) => `${h.title} on ${formatDay(h.startDate)}${h.mode === 'online' ? ' (online)' : h.city ? ` in ${cityName(h.city, h.cityName)}` : ''}`))}. Google Developer Groups are free local communities that run study jams, talks and build sessions all year, not only during DevFest season.`
+        : '';
       return {
         title: 'Tech events: DevFests, meetups and conferences',
         paragraphs: count
@@ -506,6 +526,8 @@ export const INTENT_PAGES: Record<IntentSlug, IntentPage> = {
               next
                 ? `The next one starts on ${formatDay(next.startDate)}. Community events like DevFests and GDG meetups fill up fast, so RSVP as soon as you know you can go: seats are usually confirmed in the order people register.`
                 : 'Community events like DevFests and GDG meetups fill up fast, so RSVP as soon as you know you can go: seats are usually confirmed in the order people register.',
+              ...(devfestLine ? [devfestLine] : []),
+              ...(gdgLine ? [gdgLine] : []),
               'Go with a question, not a pitch. Talks show what teams are building, and the hallway is where hackathon teams form: bring a project idea and leave with two people who want to build it with you.',
             ]
           : [

@@ -8,22 +8,26 @@ import type { BlogPost } from './blogData';
 export const seoBlogPosts: BlogPost[] = [
   {
     slug: 'hackathons-with-prizes',
-    title: 'Hackathons with prizes: what you can actually win',
+    // Informational intent ("hackathon prizes", "award categories"); the listing page
+    // /hackathons-with-prizes owns "hackathons with prizes", so the two don't compete.
+    title: 'Hackathon prizes explained: award categories and cash',
     excerpt:
-      'Cash, internships, cloud credits and certificates: what hackathons really award, how a team splits a prize and how to judge if an event is worth it.',
+      'Hackathon award categories, cash prizes, internships and credits: what hackathons really award, how a team splits the prize money and when an event is worth it.',
     category: 'Guides',
     author: 'HackathonFinder Team',
     date: '5 Nov 2026',
+    updated: '16 Dec 2026',
     readMinutes: 6,
     theme: 'open-innovation',
     keywords: [
-      'hackathons with prizes',
+      'hackathon prizes',
+      'hackathon award categories',
       'hackathon prize money',
       'hackathon prizes in India',
       'hackathon cash prize',
+      'hackathon winning prize',
       'hackathon perks',
       'hackathon certificates',
-      'hackathons with cash prizes',
     ],
     faqs: [
       {
@@ -44,7 +48,7 @@ export const seoBlogPosts: BlogPost[] = [
       },
     ],
     contentHtml: `<p>Prize pools are the loudest number on any hackathon listing. “₹5,00,000 in prizes” looks great until you read the breakdown and find that it is spread across twelve tracks, four special mentions and a goodie bag. If you are choosing events partly for what you can win, it helps to know how hackathon prizes actually work and when a prize is not worth the weekend.</p>
-<h2>How hackathon prizes are usually structured</h2>
+<h2>Hackathon award categories: how prizes are structured</h2>
 <p>Most events do not have a single winner-takes-everything prize. A typical structure looks like this:</p>
 <ul>
 <li><strong>Overall winners.</strong> First, second and sometimes third place across the whole event.</li>
@@ -648,12 +652,13 @@ export const seoBlogPosts: BlogPost[] = [
   },
   {
     slug: 'hackathon-resume-and-internships',
-    title: 'Do hackathons help get internships? Resume and LinkedIn tips',
+    title: 'Do hackathons help in placements and internships?',
     excerpt:
       'Do hackathons help you get internships and placements? How to put hackathons on your resume and LinkedIn, and build a profile recruiters can check.',
     category: 'Guides',
     author: 'HackathonFinder Team',
     date: '21 Oct 2026',
+    updated: '16 Dec 2026',
     readMinutes: 6,
     theme: 'edtech',
     keywords: [
@@ -667,6 +672,10 @@ export const seoBlogPosts: BlogPost[] = [
       'hackathon certificate value',
     ],
     faqs: [
+      {
+        q: 'Is a hackathon important for placement?',
+        a: 'It is not required: most campus placements still decide on aptitude tests, coding rounds and interviews. But a finished hackathon project you can demo, or a win or finalist place, gives you concrete material for the interview and stands out on a resume full of course projects. Some company-run hackathons also lead straight to interviews or pre-placement offers.',
+      },
       {
         q: 'Do hackathons help get internships?',
         a: 'They can. A finished hackathon project gives you proof of work, strong talking points for interviews and contacts with mentors and companies. Some company-run hackathons are linked to interviews. They help most when you can show and explain what you personally built, not just list participation.',
@@ -741,6 +750,8 @@ export const seoBlogPosts: BlogPost[] = [
 <h2>Where to go from here</h2>
 <p>If you don’t yet have a project worth showing, pick an upcoming event on <a href="/hackathons">HackathonFinder</a> with a theme close to the internships you want, find teammates on the <a href="/teams">Team Finder board</a> and aim to finish something you’re proud to explain. Our guide on <a href="/blog/how-to-win-your-first-hackathon">how to win your first hackathon</a> covers the event itself.</p>
 <h2>Frequently asked questions</h2>
+<h3>Is a hackathon important for placement?</h3>
+<p>It is not required: most campus placements still decide on aptitude tests, coding rounds and interviews. But a finished hackathon project you can demo, or a win or finalist place, gives you concrete material for the interview and stands out on a resume full of course projects. Some company-run hackathons also lead straight to interviews or pre-placement offers.</p>
 <h3>Do hackathons help get internships?</h3>
 <p>They can. A finished hackathon project gives you proof of work, strong talking points for interviews and contacts with mentors and companies. Some company-run hackathons are linked to interviews. They help most when you can show and explain what you personally built, not just list participation.</p>
 <h3>Should I put a hackathon on my resume if I didn’t win?</h3>

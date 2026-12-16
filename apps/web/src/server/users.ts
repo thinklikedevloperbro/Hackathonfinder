@@ -6,6 +6,8 @@ import { grantsAdminAccess, normalizeAdminEmails } from '@/lib/adminAccess';
 const RESERVED_HANDLES = new Set([
   'admin', 'api', 'login', 'signup', 'logout', 'settings', 'profile', 'me', 'u', 'new', 'edit', 'help', 'support',
   'hackathonfinder', 'about', 'team', 'teams', 'community', 'wins', 'cities', 'submit', 'organizers', 'null', 'undefined',
+  'staff', 'moderator', 'mod', 'mods', 'official', 'root', 'security', 'system', 'administrator', 'owner', 'founder', 'hf',
+  'hf-team', 'hackathonfinder-team', 'rohit', 'yash', 'suresh', 'verify', 'verified', 'noreply', 'no-reply', 'billing', 'abuse',
 ]);
 
 /** A free handle based on the name or email, e.g. "yash-desai", "yash-desai-2". */

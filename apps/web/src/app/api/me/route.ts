@@ -16,25 +16,44 @@ import { SKILLS } from '@/data/skills';
 import { ApiError, badRequest, notFound, readBody, route } from '@/server/api';
 import { loadMe } from '@/server/me';
 import { assertRespectful } from '@/server/moderation';
+import { hit } from '@/server/rateLimit';
 import { isReservedHandle } from '@/server/users';
+import { cleanText, isSafeHttpUrl, nameProblem } from '@/lib/security/input';
 
 const CITY_SLUGS = CITIES.map((c) => c.slug);
-const url = z
-  .string()
-  .trim()
-  .max(200)
-  .refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Use a full link starting with https://');
+/** A profile link on one site only (no javascript:, data:, credentials or look-alike hosts). */
+const profileUrl = (hosts: string[], label: string) =>
+  z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => v === '' || isSafeHttpUrl(v, { hosts }), `Use a full ${label} link starting with https://`);
+/** One-line text: invisible characters removed and spaces collapsed before it's checked and saved. */
+const line = (max: number) =>
+  z
+    .string()
+    .max(max * 2)
+    .transform((v) => cleanText(v))
+    .refine((v) => v.length <= max, `Use at most ${max} characters.`);
 
 const Patch = z.object({
-  name: z.string().trim().min(2, 'Add your name.').max(80).optional(),
+  name: z
+    .string()
+    .max(200)
+    .transform((v) => cleanText(v))
+    .superRefine((v, ctx) => {
+      const problem = nameProblem(v);
+      if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    })
+    .optional(),
   handle: z
     .string()
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/, 'Use 2–30 letters, numbers or dashes.')
     .optional(),
-  about: z.string().trim().max(80).optional(),
-  college: z.string().trim().max(120).optional(),
+  about: line(80).optional(),
+  college: line(120).optional(),
   city: z
     .string()
     .trim()
@@ -46,9 +65,14 @@ const Patch = z.object({
     .max(24)
     .transform((list) => [...new Set(list.filter((s) => SKILLS.includes(s)))].slice(0, 12))
     .optional(),
-  bio: z.string().trim().max(280).optional(),
-  github: url.optional(),
-  linkedin: url.optional(),
+  bio: z
+    .string()
+    .max(600)
+    .transform((v) => cleanText(v, { multiline: true }))
+    .refine((v) => v.length <= 280, 'Use at most 280 characters.')
+    .optional(),
+  github: profileUrl(['github.com'], 'GitHub').optional(),
+  linkedin: profileUrl(['linkedin.com'], 'LinkedIn').optional(),
   lookingForTeam: z.boolean().optional(),
   // The photo is changed through /api/me/avatar (upload or remove), never set to an outside link.
   onboarded: z.boolean().optional(),
@@ -67,16 +91,30 @@ export const GET = route(async ({ user }) => ({ user: user ? await loadMe(user.i
 export const PATCH = route(
   async ({ req, user, ip }) => {
     const { prefs, ...body } = await readBody(req, Patch);
-    await assertRespectful({ userId: user!.id, kind: 'profile', ip }, body.name, body.handle, body.about, body.college, body.bio, body.skills);
-    if (body.handle) {
+    await assertRespectful(
+      { userId: user!.id, kind: 'profile', ip, strict: true },
+      body.name,
+      body.handle,
+      body.about,
+      body.college,
+      body.bio,
+      body.skills,
+      body.github,
+      body.linkedin
+    );
+    const before = await User.findOne({ _id: user!.id, deletedAt: null }).select('onboarded handle').lean();
+    if (!before) throw notFound('Your account');
+    if (body.handle && body.handle !== before.handle) {
       if (isReservedHandle(body.handle) || body.handle.startsWith('deleted-')) {
         throw badRequest('That handle is reserved. Try another.', { handle: 'That handle is reserved.' });
       }
       const taken = await User.exists({ handle: body.handle, _id: { $ne: user!.id } });
       if (taken) throw new ApiError(409, 'conflict', 'That handle is taken. Try another.', { handle: 'That handle is taken.' });
+      // Handles are profile URLs: changing them constantly breaks links and enables squatting.
+      if (!(await hit({ key: `handle-change:${user!.id}`, limit: 3, windowMs: 24 * 60 * 60_000 })).allowed) {
+        throw new ApiError(429, 'rate_limited', 'You can change your handle 3 times a day. Try again tomorrow.', { handle: 'Try again tomorrow.' });
+      }
     }
-    const before = await User.findOne({ _id: user!.id, deletedAt: null }).select('onboarded').lean();
-    if (!before) throw notFound('Your account');
 
     // Dotted keys, so changing one preference leaves the others alone.
     const set: Record<string, unknown> = { ...body };
@@ -94,7 +132,7 @@ export const PATCH = route(
     }
     return { user: await loadMe(user!.id) };
   },
-  { auth: 'required', rate: { limit: 30, windowMs: 60_000 } }
+  { auth: 'required', rate: { limit: 30, windowMs: 60_000 }, content: 'profile' }
 );
 
 const Delete = z.object({ confirm: z.literal('DELETE', { error: 'Type DELETE to confirm.' }) });

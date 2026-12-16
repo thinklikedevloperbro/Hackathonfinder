@@ -4,7 +4,7 @@ import SeoContent from '@/components/seo/SeoContent';
 import { PageHero } from '@/components/ui';
 import { DEFAULT_FILTERS, applyFilters, parseFilters } from '@/lib/filters';
 import { INTENT_PAGES, type IntentSlug } from '@/lib/intentPages';
-import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, JsonLd, pageMetadata } from '@/lib/seo';
+import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, JsonLd, keywordsWithYear, pageMetadata, withYear } from '@/lib/seo';
 import { getHackathons } from '@/server/hackathons';
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -13,10 +13,10 @@ type SearchParams = Record<string, string | string[] | undefined>;
 export function intentMetadata(slug: IntentSlug): Metadata {
   const cfg = INTENT_PAGES[slug];
   return pageMetadata({
-    title: cfg.metaTitle,
-    description: cfg.metaDescription,
+    title: withYear(cfg.metaTitle),
+    description: withYear(cfg.metaDescription),
     path: cfg.path,
-    keywords: cfg.keywords,
+    keywords: keywordsWithYear(cfg.keywords),
   });
 }
 
