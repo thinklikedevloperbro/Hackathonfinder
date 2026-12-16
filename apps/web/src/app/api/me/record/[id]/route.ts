@@ -1,6 +1,7 @@
 import { User } from '@hackathonfinder/db';
 import { badRequest, notFound, objectId, readBody, route } from '@/server/api';
 import { recordItems } from '@/server/me';
+import { assertRespectful } from '@/server/moderation';
 import { checkListing, RecordFields } from '../fields';
 
 type Params = { id: string };
@@ -12,9 +13,10 @@ function recordId(id: string): string {
 
 /** Changes one entry in the student's record. Send only the fields that change. */
 export const PATCH = route<Params>(
-  async ({ req, params, user }) => {
+  async ({ req, params, user, ip }) => {
     const id = recordId(params.id);
     const body = await readBody(req, RecordFields.partial());
+    await assertRespectful({ userId: user!.id, kind: 'profile', ip, strict: true }, body.event, body.project);
     const set: Record<string, unknown> = {};
     const unset: Record<string, 1> = {};
     if (body.event !== undefined) set['record.$.event'] = body.event;
@@ -31,7 +33,7 @@ export const PATCH = route<Params>(
     const doc = await User.findOneAndUpdate(
       { _id: user!.id, deletedAt: null, 'record._id': id },
       { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).lean();
     if (!doc) throw notFound('That hackathon in your record');
     const record = recordItems(doc.record);
@@ -46,7 +48,7 @@ export const DELETE = route<Params>(
     const doc = await User.findOneAndUpdate(
       { _id: user!.id, deletedAt: null, 'record._id': id },
       { $pull: { record: { _id: id } } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!doc) throw notFound('That hackathon in your record');
     return { ok: true, record: recordItems(doc.record) };

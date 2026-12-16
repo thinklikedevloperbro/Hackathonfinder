@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDb, Hackathon, isDbConfigured, User } from '@hackathonfinder/db';
 import { isAiEnabled } from '@hackathonfinder/ai';
+import { currentAdmin } from '@/server/admin';
 import { enabledProviders } from '@/server/auth';
 import { mailConfigured } from '@/server/email';
 import { storageMode } from '@/server/storage';
@@ -9,7 +10,10 @@ import { storageMode } from '@/server/storage';
 // freeze whatever the build saw (usually "db: error") into every response.
 export const dynamic = 'force-dynamic';
 
-/** What's connected: database, AI, email, image storage and sign-in providers. No secrets. */
+/**
+ * Uptime check: public callers only learn whether the site and database are up. Signed-in admins
+ * also see what's connected (AI, email, storage, sign-in providers) and the counts. No secrets.
+ */
 export async function GET() {
   let db: 'connected' | 'not-configured' | 'error' = 'not-configured';
   let counts: Record<string, number> | undefined;
@@ -27,6 +31,8 @@ export async function GET() {
       db = 'error';
     }
   }
+  const admin = db === 'connected' ? await currentAdmin().catch(() => null) : null;
+  if (!admin) return NextResponse.json({ ok: db === 'connected', db }, { headers: { 'Cache-Control': 'no-store' } });
   return NextResponse.json({
     ok: db === 'connected',
     db,

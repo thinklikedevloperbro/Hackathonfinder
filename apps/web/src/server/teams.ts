@@ -496,7 +496,7 @@ async function addMember(postId: Id): Promise<ITeamPost | null> {
   const post = await TeamPost.findOneAndUpdate(
     { _id: postId, deletedAt: null, $expr: { $lt: ['$members', '$teamMax'] } },
     { $inc: { members: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean();
   if (post && post.members >= post.teamMax && post.open) {
     await TeamPost.updateOne({ _id: postId }, { $set: { open: false } });
@@ -567,8 +567,11 @@ const answeredAlready = (status: string) => conflict(`This was already ${status 
  */
 async function assertTeamReady(userId: string): Promise<void> {
   await assertCanPost(userId);
-  const me = await User.findById(userId).select('onboarded').lean();
-  if (!me?.onboarded) {
+  const me = await User.findById(userId).select('onboarded image college city skills').lean();
+  // "onboarded" is set by the student, so the profile itself must also say who they are:
+  // at least two of photo, college, city and skills.
+  const filled = [me?.image, me?.college, me?.city, me?.skills?.length].filter(Boolean).length;
+  if (!me?.onboarded || filled < 2) {
     throw new ApiError(403, 'profile_needed', 'Set up your profile first (photo, college, city and skills), so students know who’s asking.');
   }
 }
@@ -627,7 +630,7 @@ export async function answerRequest(user: SessionUser, id: string, status: 'acce
   if (request.status !== 'pending') throw answeredAlready(request.status);
 
   // Claim the request first, so two clicks can't add the same student twice.
-  const updated = await TeamRequest.findOneAndUpdate({ _id: request._id, status: 'pending' }, { $set: { status } }, { new: true }).lean();
+  const updated = await TeamRequest.findOneAndUpdate({ _id: request._id, status: 'pending' }, { $set: { status } }, { returnDocument: 'after' }).lean();
   if (!updated) throw conflict('This request was just answered.');
 
   if (status !== 'withdrawn') {
@@ -726,7 +729,7 @@ export async function answerInvite(user: SessionUser, id: string, status: 'accep
   }
   if (invite.status !== 'pending') throw answeredAlready(invite.status);
 
-  const updated = await Invite.findOneAndUpdate({ _id: invite._id, status: 'pending' }, { $set: { status } }, { new: true }).lean();
+  const updated = await Invite.findOneAndUpdate({ _id: invite._id, status: 'pending' }, { $set: { status } }, { returnDocument: 'after' }).lean();
   if (!updated) throw conflict('This invite was just answered.');
 
   if (status === 'accepted') {

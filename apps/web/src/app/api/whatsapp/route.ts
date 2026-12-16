@@ -74,7 +74,7 @@ const receive = route(
     for (const m of messagesIn(payload).slice(0, 5)) {
       const from = String(m.from ?? '');
       // Per sender, so one person forwarding a whole group can't flood the queue.
-      if (!from || !rateLimit(`whatsapp:${from}`, 15, 60 * 60 * 1000)) continue;
+      if (!from || !(await rateLimit(`whatsapp:${from}`, 15, 60 * 60 * 1000))) continue;
       const text = (m.text?.body ?? m.image?.caption ?? m.document?.caption ?? '').slice(0, 5000);
       const mediaId = m.image?.id ?? (m.document?.mime_type?.startsWith('image/') ? m.document.id : undefined);
       const poster = mediaId ? await downloadMedia(mediaId).catch(() => null) : null;

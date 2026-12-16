@@ -8,7 +8,7 @@ import SpeedInsights from '@/components/analytics/SpeedInsights';
 import GtmPageViews, { GoogleTagManager, GoogleTagManagerNoScript } from '@/components/analytics/GoogleTagManager';
 import ConsentBanner from '@/components/consent/ConsentBanner';
 import { siteConfig } from '@/data/siteConfig';
-import { JsonLd, siteJsonLd } from '@/lib/seo';
+import { JsonLd, seoYears, siteJsonLd } from '@/lib/seo';
 import { MOTION_KEY, THEME_KEY } from '@/lib/theme';
 
 // Hackathon Junction type: Barlow for text, Barlow Condensed for signage headings and JetBrains Mono
@@ -49,9 +49,10 @@ export const viewport: Viewport = {
   themeColor: '#0e0d0b',
 };
 
-const HOME_TITLE = `${siteConfig.name}: Find Hackathons Online & Near You (2026)`;
-
-export const metadata: Metadata = {
+// Per request, so the year rolls over without a deploy ("2026–27" from October, lib/seo.tsx).
+export function generateMetadata(): Metadata {
+  const HOME_TITLE = `${siteConfig.name}: Find Hackathons Online & Near You (${seoYears().label})`;
+  return {
   metadataBase: new URL(siteConfig.url),
   title: {
     default: HOME_TITLE,
@@ -63,7 +64,7 @@ export const metadata: Metadata = {
     'hackathons worldwide',
     'hackathons near me',
     'upcoming hackathons',
-    'hackathons 2026',
+    ...seoYears().years.map((y) => `hackathons ${y}`),
     'online hackathons',
     'hackathons for students',
     'college hackathons',
@@ -108,7 +109,8 @@ export const metadata: Metadata = {
     google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
     other: process.env.BING_SITE_VERIFICATION ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION } : undefined,
   },
-};
+  };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

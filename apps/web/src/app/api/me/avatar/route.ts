@@ -47,7 +47,7 @@ export const POST = route(
     await User.updateOne({ _id: user!.id }, { $set: { image } });
     return { image, user: await loadMe(user!.id) };
   },
-  { auth: 'required', rate: { limit: 10, windowMs: 60 * 60_000, key: 'avatar-upload' } }
+  { auth: 'required', rate: { limit: 10, windowMs: 60 * 60_000, key: 'avatar-upload' }, content: 'upload' }
 );
 
 /** Removes the profile photo; the initials avatar shows instead. */

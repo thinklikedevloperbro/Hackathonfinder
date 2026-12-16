@@ -21,5 +21,5 @@ export const POST = route(
     const body = await readBody(req, NewTeamPost);
     return { post: await createTeamPost(user!, body, ip) };
   },
-  { auth: 'required', rate: { limit: 20, windowMs: 60 * 60_000, key: 'team-post-create' } }
+  { auth: 'required', rate: { limit: 20, windowMs: 60 * 60_000, key: 'team-post-create' }, content: 'team-post' }
 );

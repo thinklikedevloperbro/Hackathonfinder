@@ -10,6 +10,29 @@ export function abs(path = '/'): string {
   return new URL(path, siteConfig.url).toString();
 }
 
+/**
+ * The year(s) for titles, in India time. From October the upcoming events run into next
+ * year and students already search "hackathons 2027", so titles say "2026–27" and the
+ * keywords carry both years. Computed per request, so it rolls over without a deploy.
+ */
+export function seoYears(now: Date = new Date()): { label: string; years: number[] } {
+  const ist = new Date(now.getTime() + 330 * 60_000);
+  const year = ist.getUTCFullYear();
+  if (ist.getUTCMonth() < 9) return { label: String(year), years: [year] };
+  return { label: `${year}–${String(year + 1).slice(-2)}`, years: [year, year + 1] };
+}
+
+/** Fills `{year}` in a title or description with the label, e.g. "Online Hackathons 2026–27". */
+export function withYear(text: string, now?: Date): string {
+  return text.replace(/\{year\}/g, seoYears(now).label);
+}
+
+/** Keywords containing `{year}` become one keyword per year ("online hackathons 2026", "… 2027"). */
+export function keywordsWithYear(list: string[], now?: Date): string[] {
+  const { years } = seoYears(now);
+  return [...new Set(list.flatMap((k) => (k.includes('{year}') ? years.map((y) => k.replace(/\{year\}/g, String(y))) : [k])))];
+}
+
 /** Search results cut the title around 60 characters; wide glyphs cut it sooner. */
 const TITLE_LIMIT = 60;
 
@@ -146,6 +169,8 @@ export function siteJsonLd() {
         '@type': 'WebSite',
         '@id': WEBSITE_ID,
         name: siteConfig.name,
+        // Google picks the site name shown above results from these (and the Organization's).
+        alternateName: ['Hackathon Finder', siteConfig.domain],
         url: siteConfig.url,
         inLanguage: 'en',
         description: siteConfig.description,

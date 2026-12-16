@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { route } from '@/server/api';
+import { forbidden, route } from '@/server/api';
 import { siteUrl } from '@/server/email';
 import { createSubmission, readSubmission } from '@/server/submissions';
 
@@ -36,8 +36,17 @@ function corsHeaders(req: NextRequest): Record<string, string> {
 }
 
 const submit = route(
-  async ({ req, user, ip }) => createSubmission(await readSubmission(req), { user, ip }),
-  { auth: 'optional', rate: { limit: 20, windowMs: 60 * 60 * 1000, key: 'submissions' } }
+  async ({ req, user, ip }) => {
+    // Our own pages and the published extension only (the extension's origin isn't ours, so the
+    // generic same-origin check is replaced by this allow-list).
+    const origin = req.headers.get('origin');
+    if ((origin && !allowedOrigin(origin)) || (req.headers.get('sec-fetch-site') === 'cross-site' && !origin?.startsWith('chrome-extension://'))) {
+      throw forbidden('That request didn’t come from HackathonFinder.');
+    }
+    return createSubmission(await readSubmission(req), { user, ip });
+  },
+  // Anonymous submissions run AI extraction, so signed-out callers get a tight per-IP budget.
+  { auth: 'optional', sameOrigin: false, rate: { limit: 20, windowMs: 60 * 60 * 1000, key: 'submissions', ipLimit: 10 } }
 );
 
 /**

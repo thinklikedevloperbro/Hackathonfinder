@@ -3,7 +3,10 @@ import IntentPageView, { intentMetadata } from '@/components/seo/IntentPage';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = intentMetadata('tech');
+// Per request, so the year in the title rolls over without a deploy.
+export function generateMetadata(): Metadata {
+  return intentMetadata('tech');
+}
 
 export default async function EventsPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

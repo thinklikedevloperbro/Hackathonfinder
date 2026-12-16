@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheck, Send } from 'lucide-react';
@@ -8,6 +8,7 @@ import { ApiClientError, apiFetch } from '@/lib/apiClient';
 import { cn } from '@/lib/cn';
 import { withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
+import { getDeviceId, warmDeviceId } from '@/lib/deviceId';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -21,6 +22,7 @@ export default function VerifyOtpForm({ email: initialEmail, next }: { email: st
   const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
+  useEffect(() => warmDeviceId(), []);
 
   const send = async () => {
     if (!EMAIL.test(email.trim())) {
@@ -31,8 +33,8 @@ export default function VerifyOtpForm({ email: initialEmail, next }: { email: st
     setError(null);
     setDone('');
     try {
-      await apiFetch('/api/auth/otp/send', { body: { email: email.trim() } });
-      setDone('A 4-digit code is on its way. It works for 10 minutes.');
+      await apiFetch('/api/auth/otp/send', { body: { email: email.trim(), deviceId: await getDeviceId() } });
+      setDone('If this address is waiting to be confirmed, a 6-digit code is on its way. It works for 10 minutes.');
       setCode('');
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Couldn’t send the email. Please try again.');
@@ -47,15 +49,15 @@ export default function VerifyOtpForm({ email: initialEmail, next }: { email: st
       setError('Add a valid email first.');
       return;
     }
-    if (!/^\d{4}$/.test(code)) {
-      setFieldError('Enter the 4 digits from your email.');
+    if (!/^\d{6}$/.test(code)) {
+      setFieldError('Enter the 6 digits from your email.');
       return;
     }
     setBusy(true);
     setError(null);
     setFieldError('');
     try {
-      await apiFetch('/api/auth/otp/verify', { body: { email: email.trim(), code } });
+      await apiFetch('/api/auth/otp/verify', { body: { email: email.trim(), code, deviceId: await getDeviceId() } });
       router.replace(withNext('/login?verified=1', next));
       router.refresh();
     } catch (err) {
@@ -71,7 +73,7 @@ export default function VerifyOtpForm({ email: initialEmail, next }: { email: st
   return (
     <div>
       <h2 className="font-sans text-2xl font-bold normal-case tracking-normal">Verify your email</h2>
-      <p className="mt-1 text-sm text-ink/70">Enter the 4-digit code we sent so you can sign in with your password.</p>
+      <p className="mt-1 text-sm text-ink/70">Enter the 6-digit code we sent so you can sign in with your password.</p>
 
       <div className="mt-6 space-y-4">
         {error && <FormNotice tone="error">{error}</FormNotice>}
@@ -96,16 +98,16 @@ export default function VerifyOtpForm({ email: initialEmail, next }: { email: st
         </div>
         <div>
           <label htmlFor="verify-email-code" className="label">
-            4-digit code
+            6-digit code
           </label>
           <input
             id="verify-email-code"
             value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={4}
-            placeholder="0000"
+            maxLength={6}
+            placeholder="000000"
             className={cn('input tracking-[0.5em]', fieldError && 'border-brand-500')}
             aria-invalid={Boolean(fieldError) || undefined}
             aria-describedby={fieldError ? 'verify-code-error' : undefined}

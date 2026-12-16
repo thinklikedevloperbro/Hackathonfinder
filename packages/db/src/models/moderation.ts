@@ -80,7 +80,7 @@ export interface IContentFlag {
   createdAt: Date;
 }
 
-/** One-time tokens for email verification (link or 4-digit OTP) and password reset. Only the hash is stored. */
+/** One-time tokens for email verification (link or 6-digit OTP) and password reset. Only the hash is stored. */
 export interface IAuthToken {
   _id: Types.ObjectId;
   type: 'verify-email' | 'verify-email-otp' | 'reset-password';

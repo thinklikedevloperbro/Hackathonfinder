@@ -1,4 +1,5 @@
 import 'server-only';
+import { isSafeHttpUrl } from '@/lib/security/input';
 import type { NextRequest } from 'next/server';
 import { z, type ZodType } from 'zod';
 import { CITIES, THEMES, type ThemeSlug } from '@hackathonfinder/shared';
@@ -50,7 +51,12 @@ const httpUrl = z
   .string()
   .trim()
   .max(300, 'That link is too long.')
-  .refine((v) => /^https?:\/\/[^\s/$.?#][^\s]*$/i.test(v), 'Paste the full link, starting with https://');
+  .refine((v) => /^https?:\/\/[^\s/$.?#][^\s]*$/i.test(v) && isSafeHttpUrl(v), 'Paste the full link, starting with https://');
+/** The code link must point at a code host. */
+const codeUrl = httpUrl.refine(
+  (v) => isSafeHttpUrl(v, { hosts: ['github.com', 'gitlab.com', 'bitbucket.org', 'huggingface.co', 'codeberg.org', 'replit.com', 'kaggle.com'] }),
+  'Use a GitHub, GitLab, Bitbucket, Hugging Face or Codeberg link.'
+);
 
 /** Keeps the first spelling of each item, ignoring case: ["Next.js", "next.js"] → ["Next.js"]. */
 function dedupe(items: string[]): string[] {
@@ -98,7 +104,7 @@ const fields = {
   /** Teammates besides the author; the author's name is added first. */
   team: listOf(MAX_TEAMMATES, 60, 'teammate'),
   sections: z.object({ problem: section, built: section, won: section, lessons: section }, 'Write the four parts of your story.'),
-  links: z.object({ demo: optional(httpUrl), github: optional(httpUrl) }),
+  links: z.object({ demo: optional(httpUrl), github: optional(codeUrl) }),
 };
 
 export const NewWinSchema = z.object({
@@ -304,6 +310,8 @@ async function findListing(slug: string) {
 
 export async function createWin(viewer: Viewer, input: NewWinInput, cover: Buffer | null, ip?: string): Promise<WinItem> {
   const { name } = await assertCanPost(viewer.id);
+  // Titles, names and links are identity-like text: no HTML or template syntax at all.
+  await assertRespectful({ userId: viewer.id, kind: 'win', ip, strict: true }, input.hackathon, input.prize, input.projectName, input.tagline, input.team, input.techStack);
   await assertRespectful({ userId: viewer.id, kind: 'win', ip }, storyText(input));
   const listing = input.hackathonSlug ? await findListing(input.hackathonSlug) : null;
   // Checked and stored before anything is written, so a bad image fails the whole post.
@@ -358,6 +366,7 @@ async function ownWin(slug: string, viewer: Viewer) {
 /** The author (or an admin) edits a story. The link stays the same. */
 export async function updateWin(slug: string, viewer: Viewer, patch: WinPatch, cover: Buffer | null, ip?: string): Promise<WinItem> {
   const win = await ownWin(slug, viewer);
+  await assertRespectful({ userId: viewer.id, kind: 'win', ip, strict: true }, patch.hackathon, patch.prize, patch.projectName, patch.tagline, patch.team, patch.techStack);
   await assertRespectful({ userId: viewer.id, kind: 'win', ip }, storyText(patch));
   const set: Record<string, unknown> = {};
   const unset: Record<string, ''> = {};
@@ -389,7 +398,7 @@ export async function updateWin(slug: string, viewer: Viewer, patch: WinPatch, c
   const updated = await Win.findOneAndUpdate(
     { _id: win._id },
     { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).lean();
   if (!updated) throw notFound('That story');
   const [item] = await toWinItems([updated], viewer);
@@ -424,7 +433,7 @@ export async function toggleCheer(viewer: Viewer, slug: string): Promise<{ cheer
   }
   const filter = delta < 0 ? { _id: win._id, cheers: { $gt: 0 } } : { _id: win._id };
   const doc = delta
-    ? await Win.findOneAndUpdate(filter, { $inc: { cheers: delta } }, { new: true, timestamps: false }).select('cheers').lean()
+    ? await Win.findOneAndUpdate(filter, { $inc: { cheers: delta } }, { returnDocument: 'after', timestamps: false }).select('cheers').lean()
     : await Win.findById(win._id).select('cheers').lean();
   return { cheers: doc?.cheers ?? 0, cheered };
 }

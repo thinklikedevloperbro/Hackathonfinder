@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AnalyticsEvent, connectDb, isDbConfigured, PageView, Types } from '@hackathonfinder/db';
 import { clientIp } from '@/server/api';
 import { getSessionUser } from '@/server/auth';
-import { rateLimit } from '@/server/rateLimit';
+import { rateLimitLocal } from '@/server/rateLimit';
 import {
   cleanPath,
   cleanUtm,
@@ -141,7 +141,7 @@ async function saveEvents(body: Extract<Body, { t: 'ev' }>) {
 export async function POST(req: NextRequest) {
   const ua = req.headers.get('user-agent') ?? '';
   if (!isDbConfigured() || isBot(ua) || wantsNoTracking(req.headers) || !sameSite(req)) return status(204);
-  if (!rateLimit(`track:${clientIp(req)}`, 600, 60_000)) return status(429);
+  if (!rateLimitLocal(`track:${clientIp(req)}`, 600, 60_000)) return status(429);
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BODY) return status(413);
 
   let raw: unknown;
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(raw);
   if (!parsed.success) return status(400);
   const body = parsed.data;
-  if (!rateLimit(`track-v:${body.vid}`, 240, 60_000)) return status(429);
+  if (!rateLimitLocal(`track-v:${body.vid}`, 240, 60_000)) return status(429);
 
   try {
     await connectDb();

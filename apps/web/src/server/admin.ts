@@ -138,7 +138,7 @@ export function adminRoute<P = Record<string, string>>(handler: AdminHandler<P>,
       if (!(await stillAdmin(ctx.user!))) throw forbidden('This is for admins only.');
       if (!SAFE_METHODS.has(ctx.req.method)) {
         if (!sameOrigin(ctx.req)) throw forbidden('That request didn’t come from the admin pages.');
-        if (!rateLimit(`admin-write:${ctx.user!.id}`, 90, 60_000)) {
+        if (!(await rateLimit(`admin-write:${ctx.user!.id}`, 90, 60_000))) {
           throw new ApiError(429, 'rate_limited', 'Too many changes in a minute. Wait a moment and try again.');
         }
       }
@@ -892,7 +892,7 @@ export async function userCounts(ids: string[]) {
 }
 
 /** Admins other than `excludeId` who can still sign in (role admin or ADMIN_EMAILS). */
-async function otherAdmins(excludeId: string): Promise<number> {
+export async function otherAdmins(excludeId: string): Promise<number> {
   const emails = adminEmails();
   return User.countDocuments({
     _id: { $ne: oid(excludeId) },

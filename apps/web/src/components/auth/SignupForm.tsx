@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
@@ -11,6 +11,7 @@ import { authErrorMessage, passwordStrength, withNext } from './authUtils';
 import { FormNotice } from './AuthShell';
 import OAuthButtons, { type AvailableProviders } from './OAuthButtons';
 import PasswordField from './PasswordField';
+import { getDeviceId, warmDeviceId } from '@/lib/deviceId';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,6 +29,9 @@ export default function SignupForm({ next, providers }: { next: string | null; p
   const [done, setDone] = useState('');
   const [mailSent, setMailSent] = useState(true);
   const [resending, setResending] = useState(false);
+  // Bot trap: hidden from people, filled in by bots that complete every field.
+  const [trap, setTrap] = useState('');
+  useEffect(() => warmDeviceId(), []);
   // After sign-up: onboarding first, then back to where they came from.
   const welcome = withNext('/profile?welcome=1', next);
 
@@ -55,7 +59,7 @@ export default function SignupForm({ next, providers }: { next: string | null; p
     setError(null);
     try {
       const result = await apiFetch<{ mailSent?: boolean }>('/api/auth/register', {
-        body: { name: form.name.trim(), email, password: form.password },
+        body: { name: form.name.trim(), email, password: form.password, website2: trap || undefined, deviceId: await getDeviceId() },
       });
       setMailSent(result?.mailSent !== false);
       setDone('');
@@ -84,8 +88,8 @@ export default function SignupForm({ next, providers }: { next: string | null; p
 
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^\d{4}$/.test(code)) {
-      setCodeError('Enter the 4 digits from your email.');
+    if (!/^\d{6}$/.test(code)) {
+      setCodeError('Enter the 6 digits from your email.');
       return;
     }
     setBusy(true);
@@ -93,9 +97,10 @@ export default function SignupForm({ next, providers }: { next: string | null; p
     setCodeError('');
     setDone('');
     try {
-      await apiFetch('/api/auth/otp/verify', { body: { email, code } });
+      // The password goes along: whoever proves the mailbox sets it.
+      await apiFetch('/api/auth/otp/verify', { body: { email, code, password: form.password, deviceId: await getDeviceId() } });
       // The account is confirmed; now sign in with the password kept from step one.
-      const res = await signIn('credentials', { redirect: false, email, password: form.password });
+      const res = await signIn('credentials', { redirect: false, email, password: form.password, deviceId: (await getDeviceId()) ?? '' });
       if (!res || res.error) {
         setError(authErrorMessage(res?.error ?? 'Default'));
         return;
@@ -118,7 +123,7 @@ export default function SignupForm({ next, providers }: { next: string | null; p
     setCodeError('');
     setDone('');
     try {
-      await apiFetch('/api/auth/otp/send', { body: { email } });
+      await apiFetch('/api/auth/otp/send', { body: { email, deviceId: await getDeviceId() } });
       setMailSent(true);
       setCode('');
       setDone('A new code is on its way.');
@@ -145,7 +150,7 @@ export default function SignupForm({ next, providers }: { next: string | null; p
       <div>
         <h2 className="font-sans text-2xl font-bold normal-case tracking-normal">Check your email</h2>
         <p className="mt-1 text-sm text-ink/70">
-          We sent a 4-digit code to <strong className="text-ink">{email}</strong>. It works for 10 minutes.
+          We sent a 6-digit code to <strong className="text-ink">{email}</strong>. It works for 10 minutes.
         </p>
 
         <div className="mt-6 space-y-4">
@@ -157,17 +162,17 @@ export default function SignupForm({ next, providers }: { next: string | null; p
         <form onSubmit={verify} noValidate className="mt-6 space-y-5">
           <div>
             <label htmlFor="signup-code" className="label">
-              4-digit verification code
+              6-digit verification code
             </label>
             <input
               id="signup-code"
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               inputMode="numeric"
               autoComplete="one-time-code"
               autoFocus
-              maxLength={4}
-              placeholder="0000"
+              maxLength={6}
+              placeholder="000000"
               className={cn('input tracking-[0.5em]', codeError && 'border-brand-500')}
               aria-invalid={Boolean(codeError) || undefined}
               aria-describedby={codeError ? 'signup-code-error' : undefined}
@@ -263,7 +268,7 @@ export default function SignupForm({ next, providers }: { next: string | null; p
             {...fieldProps('email')}
           />
           {fieldError('email')}
-          {!errors.email && <p className="mt-1 text-xs text-ink/60">We’ll email you a 4-digit code to confirm it. No spam.</p>}
+          {!errors.email && <p className="mt-1 text-xs text-ink/60">We’ll email you a 6-digit code to confirm it. No spam.</p>}
         </div>
         <PasswordField
           id="signup-password"
@@ -274,6 +279,10 @@ export default function SignupForm({ next, providers }: { next: string | null; p
           error={errors.password}
           showStrength
         />
+        <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+          <label htmlFor="signup-website2">Leave this empty</label>
+          <input id="signup-website2" name="website2" type="text" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} />
+        </div>
         <button type="submit" className="btn-primary w-full" disabled={busy}>
           <UserPlus className="h-4 w-4" aria-hidden="true" />
           {busy ? 'Creating your account…' : 'Create my account'}

@@ -24,6 +24,9 @@ export const SITE_JOBS: SiteJob[] = [
   { name: 'mail', cron: '0 9 * * *', path: '/api/cron/mail', catchUp: (h) => h >= 9 && h < 22 },
   // Weekly digest on Monday 09:00 IST (each subscriber gets at most one in six days).
   { name: 'digest', cron: '0 9 * * 1', path: '/api/cron/digest', catchUp: (h, d) => d === 1 && h >= 9 && h < 22 },
+  // IndexNow (Bing, Edge, DuckDuckGo, Yahoo): an hour after each six-hourly scrape, the listings
+  // changed in the last seven hours. Does nothing until INDEXNOW_KEY is set.
+  { name: 'indexnow', cron: '0 3,9,15,21 * * *', path: '/api/cron/indexnow' },
 ];
 
 export interface SiteJobsOptions {

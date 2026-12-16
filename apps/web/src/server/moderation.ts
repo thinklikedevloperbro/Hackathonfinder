@@ -1,6 +1,9 @@
 import 'server-only';
 import { ContentFlag, type FlagKind } from '@hackathonfinder/db';
+import { countLinks, detectThreats, evidenceExcerpt } from '@/lib/security/input';
 import { ApiError } from './api';
+import { accountTier, loadAccountFacts } from './security/accountPolicy';
+import { logSecurityEvent } from './security/events';
 
 // The bad-word filter for everything students post: discussions, replies, team posts,
 // requests, invites, chat messages, winning stories and profile text.
@@ -191,7 +194,19 @@ interface Who {
   /** What they were posting, for the admin review list. */
   kind: FlagKind;
   ip?: string;
+  /**
+   * Identity-like text (names, college, bio, links, short titles): HTML, template syntax and
+   * script URLs are refused outright. Long-form posts may contain code (they're rendered as
+   * escaped text), so there only new and high-risk accounts are refused; others are logged.
+   * Defaults to true for profiles.
+   */
+  strict?: boolean;
 }
+
+export const UNSAFE_INPUT_MESSAGE = 'Remove HTML tags, scripts or template code (like {{ }} or ${ }) and try again.';
+
+/** More links than this in one post is spam, from anyone. */
+const MAX_LINKS = 8;
 
 /**
  * Stops abusive text before it's saved. On a hit it records a ContentFlag for admins
@@ -201,6 +216,7 @@ interface Who {
 export async function assertRespectful(who: Who, ...texts: Text[]): Promise<void> {
   const parts = texts.flat().filter((t): t is string => typeof t === 'string' && t.trim() !== '');
   if (!parts.length) return;
+  await assertSafeInput(who, parts);
   const words = findBadWords(parts.join('\n'));
   if (!words.length) return;
   try {
@@ -216,4 +232,53 @@ export async function assertRespectful(who: Who, ...texts: Text[]): Promise<void
     console.error('[moderation] Could not record a content flag:', err);
   }
   throw new ApiError(400, 'offensive', RESPECT_MESSAGE);
+}
+
+/**
+ * Injection payloads and link spam. Records what it saw (as a ContentFlag and a SecurityEvent)
+ * and refuses the post where the policy says so.
+ */
+async function assertSafeInput(who: Who, parts: string[]): Promise<void> {
+  const joined = parts.join('\n');
+  const threats = detectThreats(joined);
+  const links = countLinks(joined);
+  if (!threats.length && links === 0) return;
+
+  const strict = who.strict ?? who.kind === 'profile';
+  const facts = who.userId ? await loadAccountFacts(who.userId).catch(() => null) : null;
+  const tier = facts ? accountTier(facts) : 'new';
+
+  if (threats.length) {
+    const refuse = strict || tier !== 'established';
+    logSecurityEvent({
+      type: 'input.malicious',
+      reason: threats[0],
+      severity: refuse ? 'medium' : 'low',
+      ip: who.ip,
+      userId: who.userId,
+      meta: { kind: who.kind, threats, refused: refuse, tier, excerpt: evidenceExcerpt(joined, 160) },
+    });
+    if (refuse) {
+      await ContentFlag.create({
+        userId: who.userId || undefined,
+        kind: who.kind,
+        excerpt: evidenceExcerpt(parts.join(' · '), 300),
+        words: threats.map((t) => `threat:${t}`),
+        ip: who.ip,
+      }).catch((err) => console.error('[moderation] Could not record a content flag:', err));
+      throw new ApiError(400, 'unsafe_input', UNSAFE_INPUT_MESSAGE);
+    }
+  }
+
+  // Links: none from new or high-risk accounts in posts and messages, a handful from anyone.
+  if (links > 0 && who.kind !== 'profile' && who.kind !== 'win') {
+    if (tier !== 'established') {
+      logSecurityEvent({ type: 'content.link_blocked', reason: 'new_account_link', severity: 'low', ip: who.ip, userId: who.userId, meta: { kind: who.kind, links, tier } });
+      throw new ApiError(400, 'links_not_allowed', 'New accounts can’t post links yet. Remove the link and try again; you can add links after a few days.');
+    }
+    if (links > MAX_LINKS) {
+      logSecurityEvent({ type: 'content.link_blocked', reason: 'too_many_links', severity: 'medium', ip: who.ip, userId: who.userId, meta: { kind: who.kind, links } });
+      throw new ApiError(400, 'too_many_links', `Use at most ${MAX_LINKS} links in one post.`);
+    }
+  }
 }

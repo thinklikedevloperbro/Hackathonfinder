@@ -401,7 +401,7 @@ export async function updateThread(slug: string, viewer: Viewer, patch: ThreadPa
   }
   if (!Object.keys(set).length) throw badRequest('Nothing to change.');
 
-  const updated = await Thread.findOneAndUpdate({ _id: thread._id }, { $set: set }, { new: true, runValidators: true }).lean();
+  const updated = await Thread.findOneAndUpdate({ _id: thread._id }, { $set: set }, { returnDocument: 'after', runValidators: true }).lean();
   if (!updated) throw notFound('That discussion');
   const [item] = await toThreadItems([updated], viewer, now);
   return item;
@@ -444,7 +444,7 @@ export async function deleteReply(id: string, viewer: Viewer): Promise<{ threadS
   // Only the request that actually flips deletedAt lowers the count, so double clicks can't.
   const res = await Reply.updateOne({ _id: reply._id, deletedAt: null }, { $set: { deletedAt: new Date(), deletedBy: viewer.id } });
   const thread = res.modifiedCount
-    ? await Thread.findOneAndUpdate({ _id: reply.threadId, replyCount: { $gt: 0 } }, { $inc: { replyCount: -1 } }, { new: true }).select('slug replyCount').lean()
+    ? await Thread.findOneAndUpdate({ _id: reply.threadId, replyCount: { $gt: 0 } }, { $inc: { replyCount: -1 } }, { returnDocument: 'after' }).select('slug replyCount').lean()
     : await Thread.findById(reply.threadId).select('slug replyCount').lean();
   return { threadSlug: thread?.slug ?? '', replyCount: thread?.replyCount ?? 0 };
 }
@@ -477,7 +477,7 @@ export async function toggleVote(viewer: Viewer, targetType: 'thread' | 'reply',
   // Votes don't count as an edit, so updatedAt stays put.
   const filter = delta < 0 ? { _id: targetId, votes: { $gt: 0 } } : { _id: targetId };
   const update = { $inc: { votes: delta } };
-  const opts = { new: true, timestamps: false } as const;
+  const opts = { returnDocument: 'after', timestamps: false } as const;
   const doc =
     targetType === 'thread'
       ? await (delta ? Thread.findOneAndUpdate(filter, update, opts) : Thread.findById(targetId)).select('votes').lean()

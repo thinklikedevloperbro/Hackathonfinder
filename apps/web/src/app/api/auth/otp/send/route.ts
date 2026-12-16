@@ -1,19 +1,23 @@
 import { z } from 'zod';
-import { badRequest, readBody, route } from '@/server/api';
-import { issueOtp } from '@/server/otp';
+import { readBody, route, tooMany } from '@/server/api';
+import { codeEmailAllowed, requestCode } from '@/server/otp';
+import { logSecurityEvent } from '@/server/security/events';
+import { deviceField, emailField, guardPublicAuth } from '@/server/security/publicAuth';
 
-const Body = z.object({
-  email: z.string().trim().toLowerCase().email('Add a valid email.'),
-});
+const Body = z.object({ email: emailField, deviceId: deviceField });
 
-/** Sends (or resends) the 4-digit code. Always vague about whether an account exists. */
+/** Sends (or resends) the 6-digit code. The answer never says whether a sign-up or account exists. */
 export const POST = route(
-  async ({ req }) => {
-    const { email } = await readBody(req, Body);
-    const result = await issueOtp(email);
-    if (result === 'rate_limited') throw badRequest('Too many codes. Wait an hour before asking for another.');
-    if (result === 'send_failed') throw badRequest('We couldn’t send the email. Check the address and try again.');
-    return { ok: true, sent: result === 'sent' };
+  async ({ req, ip }) => {
+    const { email, deviceId } = await readBody(req, Body);
+    await guardPublicAuth({ action: 'otp-send', ip, path: req.nextUrl.pathname, email, device: deviceId });
+    if (!(await codeEmailAllowed(email))) {
+      logSecurityEvent({ type: 'rate_limited', reason: 'otp_mailbox', severity: 'medium', ip, email, path: req.nextUrl.pathname });
+      throw tooMany(3600, 'Too many codes. Wait an hour before asking for another.');
+    }
+    const { result, resendAfter } = await requestCode(email, ip);
+    if (result === 'send_failed') console.error('[otp] Could not email a verification code.');
+    return { ok: true, sent: true, resendAfter };
   },
-  { auth: 'none', rate: { limit: 8, windowMs: 60 * 60_000, key: 'otp-send' } }
+  { auth: 'none' }
 );

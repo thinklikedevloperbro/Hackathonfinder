@@ -47,6 +47,7 @@ import {
   formatDate,
   formatDateRange,
   formatDay,
+  formatPrizeShort,
   formatTeamSize,
   ON_OFFICIAL_PAGE,
   timeAgo,
@@ -93,7 +94,14 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
     ? summary.slice(h.title.length).replace(/^[\s:–—|-]+/, '')
     : summary;
   const lead = detail || `${eventTypeLabel(h.type)} by ${h.organizer || 'the organizer'}.`;
-  const description = `${h.title} runs ${formatDate(h.startDate)} ${where}. ${lead}`;
+  // Facts a student decides on, early in the snippet (it is cut around 155 characters): they
+  // are what earns the click over the organiser's own page and other listings.
+  const facts = [
+    h.fee === 0 ? 'Free entry' : null,
+    h.prizePool > 0 && !h.prizeOutlier ? `${formatPrizeShort(h.prizePool, h.prizeCurrency)} prizes` : null,
+    h.status === 'open' || h.status === 'closing-soon' ? `Register by ${formatDay(h.registrationDeadline)}` : null,
+  ].filter(Boolean);
+  const description = `${h.title} runs ${formatDate(h.startDate)} ${where}.${facts.length ? ` ${facts.join(' · ')}.` : ''} ${lead}`;
   return pageMetadata({
     title,
     description,
@@ -380,7 +388,7 @@ export default async function HackathonDetailPage(props: { params: Promise<{ slu
 
                 <div className="mt-5 flex flex-col gap-2.5">
                   {open ? (
-                    <a href={`/go/${h.slug}`} target="_blank" rel="noopener noreferrer" className="btn-primary h-12 w-full text-[16px]">
+                    <a href={`/go/${h.slug}`} target="_blank" rel="nofollow noopener noreferrer" className="btn-primary h-12 w-full text-[16px]">
                       Register on official site
                       <ExternalLink className="h-4 w-4" />
                     </a>

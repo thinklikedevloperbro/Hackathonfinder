@@ -1,14 +1,16 @@
 import { z } from 'zod';
 import { User } from '@hackathonfinder/db';
 import { badRequest, readBody, route } from '@/server/api';
+import { guardPublicAuth } from '@/server/security/publicAuth';
 import { consumeToken } from '@/server/tokens';
 import { hashPassword, passwordProblem } from '@/server/users';
 
-const Body = z.object({ token: z.string().min(10), password: z.string() });
+const Body = z.object({ token: z.string().min(10).max(200), password: z.string().max(200) });
 
 export const POST = route(
-  async ({ req }) => {
+  async ({ req, ip }) => {
     const { token, password } = await readBody(req, Body);
+    await guardPublicAuth({ action: 'reset', ip, path: req.nextUrl.pathname });
     const problem = passwordProblem(password);
     if (problem) throw badRequest(problem, { password: problem });
     const userId = await consumeToken('reset-password', token);
@@ -22,5 +24,5 @@ export const POST = route(
     const user = await User.findById(userId).select('email').lean();
     return { ok: true, email: user?.email };
   },
-  { auth: 'none', rate: { limit: 10, windowMs: 60 * 60 * 1000, key: 'reset' } }
+  { auth: 'none' }
 );

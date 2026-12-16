@@ -15,5 +15,5 @@ export const POST = route(
     const body = await readBody(req, Body);
     return { invite: await sendInvite(user!, body, ip) };
   },
-  { auth: 'required', rate: { limit: 30, windowMs: 60 * 60_000, key: 'team-invite' } }
+  { auth: 'required', rate: { limit: 30, windowMs: 60 * 60_000, key: 'team-invite' }, content: 'invite' }
 );

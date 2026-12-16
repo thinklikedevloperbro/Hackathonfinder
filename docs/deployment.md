@@ -39,6 +39,8 @@ Connect the GitHub repository (or upload a zip without `node_modules`, `.next` a
 
 ### 3. Environment variables (hPanel → the app → Environment variables)
 
+Security settings (client-IP header, alerts) are listed in `docs/security-hardening.md`.
+
 Copy every value from your production `.env` / Vercel project. Changes from Vercel:
 
 - `NEXTAUTH_URL=https://www.hackathonfinder.in` (the canonical domain in `siteConfig.url`, never localhost).
@@ -107,7 +109,7 @@ what is due), but it wastes Vercel's allowance.
   `noreply@` / `alerts@` From addresses.
 - MX, SPF, DKIM and DMARC must be verified in hPanel before testing delivery.
 - Test after deploy: **Admin → Mail → send to self**, then sign in with each admin email
-  (`rohit@`, `yash@`, `suresh@hackathonfinder.in`) and confirm the 4-digit OTP.
+  (`rohit@`, `yash@`, `suresh@hackathonfinder.in`) and confirm the 6-digit OTP.
 - Keep `SMTP_PASS` in the host's environment variables only (hPanel or Vercel). Never commit or paste it in chat.
 
 ## Onboarding mail automation

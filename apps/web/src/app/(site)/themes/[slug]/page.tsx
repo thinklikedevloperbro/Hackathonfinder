@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, JsonLd, pageMetadata } from '@/lib/seo';
+import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, JsonLd, keywordsWithYear, pageMetadata, seoYears, withYear } from '@/lib/seo';
+import { THEME_SEO } from '@/lib/themeSeo';
 import { notFound } from 'next/navigation';
 import { THEMES } from '@hackathonfinder/shared';
 import Explorer from '@/components/hackathon/Explorer';
@@ -45,12 +46,20 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
   const params = await props.params;
   const theme = THEMES.find((t) => t.slug === params.slug);
   if (!theme) return { title: 'Theme not found' };
-  const year = new Date().getFullYear();
+  const seo = THEME_SEO[theme.slug];
+  const { years } = seoYears();
   return pageMetadata({
-    title: `${theme.name} Hackathons ${year}`,
+    title: withYear(seo?.title ?? `${theme.name} Hackathons {year}`),
     description: `${theme.name} hackathons for students: ${theme.description} Filter by city, online, deadline and prize.`,
     path: `/themes/${theme.slug}`,
-    keywords: [`${theme.name} hackathons`, `${theme.name} hackathons near me`, `${theme.name} hackathons ${year}`, `online ${theme.name} hackathons`, `${theme.name} competitions for students`],
+    keywords: [
+      `${theme.name} hackathons`,
+      `${theme.name} hackathons near me`,
+      ...years.map((y) => `${theme.name} hackathons ${y}`),
+      `online ${theme.name} hackathons`,
+      `${theme.name} competitions for students`,
+      ...keywordsWithYear(seo?.keywords ?? []),
+    ],
   });
 }
 
@@ -82,7 +91,7 @@ export default async function ThemePage(
           faqJsonLd(copy.faqs),
         ]}
       />
-      <PageHero title={theme.name} accent="hackathons" description={theme.description} />
+      <PageHero title={THEME_SEO[theme.slug]?.heroTitle ?? theme.name} accent="hackathons" description={theme.description} />
       <section className="bg-surface py-10">
         <div className="container-page">
           <Explorer items={items} initial={parseFilters(searchParams, base)} base={base} />
