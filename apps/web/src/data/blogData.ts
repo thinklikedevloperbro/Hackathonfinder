@@ -1,3 +1,4 @@
+import { january2027Post } from './blogJanuary2027';
 import { seoBlogPosts } from './blogSeoPosts';
 
 export type BlogCategory = 'Guides' | 'Teams' | 'Pitching' | 'Inside HackathonFinder';
@@ -5,6 +6,7 @@ export type BlogCategory = 'Guides' | 'Teams' | 'Pitching' | 'Inside HackathonFi
 export interface BlogPost {
   slug: string;
   title: string;
+  metaTitle?: string; // search-result title when it should differ from the on-page H1
   excerpt: string; // 1–2 sentences, plain text
   category: BlogCategory;
   author: string; // always 'HackathonFinder Team'
@@ -338,4 +340,4 @@ export function postIsoDate(date: string): string {
 }
 
 /** Every post, newest first. */
-export const blogPosts: BlogPost[] = [...seoBlogPosts, ...guidePosts].sort((a, b) => Date.parse(postIsoDate(b.date)) - Date.parse(postIsoDate(a.date)));
+export const blogPosts: BlogPost[] = [january2027Post, ...seoBlogPosts, ...guidePosts].sort((a, b) => Date.parse(postIsoDate(b.date)) - Date.parse(postIsoDate(a.date)));

@@ -222,6 +222,47 @@
 .prose-hf blockquote {
   @apply my-6 rounded-r-md border-l-4 border-board bg-board-soft px-5 py-4 text-ink/80 dark:bg-board/10;
 }
+/* Jump links land below the sticky navbar. */
+.prose-hf h2[id] {
+  @apply scroll-mt-28;
+}
+.prose-hf figure {
+  @apply my-6;
+}
+/* Posters and wide banners both show whole. */
+.prose-hf figure img {
+  @apply h-auto max-h-[420px] w-full rounded-lg border border-ink/10 bg-ink/5 object-contain;
+}
+.prose-hf figcaption {
+  @apply mt-2 text-xs leading-5 text-ink/60;
+}
+/* Wide tables scroll inside their own box, never the page. */
+.prose-hf .table-scroll {
+  @apply my-6 overflow-x-auto rounded-lg border border-ink/10 bg-card;
+}
+.prose-hf table {
+  @apply w-full min-w-[680px] border-collapse text-left text-sm leading-6;
+}
+.prose-hf thead th {
+  @apply bg-board-soft px-4 py-3 text-xs font-semibold uppercase tracking-wider text-ink dark:bg-board/10;
+}
+.prose-hf tbody th,
+.prose-hf tbody td {
+  @apply border-t border-ink/10 px-4 py-3 align-top;
+}
+.prose-hf tbody th {
+  @apply font-semibold;
+}
+/* Event fact sheets: label beside value, stacked on phones. */
+.prose-hf dl {
+  @apply my-6 divide-y divide-ink/10 rounded-lg border border-ink/10 bg-card px-5 text-[15px] leading-6;
+}
+.prose-hf dl > div {
+  @apply py-3 sm:grid sm:grid-cols-[150px_1fr] sm:gap-4;
+}
+.prose-hf dt {
+  @apply font-semibold text-ink;
+}
 
 /* ================= Hackathon Junction set pieces ================= */
 

@@ -281,7 +281,7 @@ export const seoBlogPosts: BlogPost[] = [
 <h3>October to December: busy and crowded</h3>
 <p>Plenty of college and community events cluster here, alongside open-source drives. Mid-semester exams also land in this stretch, so check event dates against your academic calendar before you commit.</p>
 <h3>January to March: fest season</h3>
-<p>Many college tech fests happen in these months, and fests often include offline hackathons, sometimes with overnight venues or travel support. If you want the full in-person experience, this is often the richest window.</p>
+<p>Many college tech fests happen in these months, and fests often include offline hackathons, sometimes with overnight venues or travel support. If you want the full in-person experience, this is often the richest window. For a head start, see our <a href="/blog/hackathons-tech-events-india-january-2027">seven events to attend in January 2027</a>.</p>
 <h3>April to June: exams, then summer</h3>
 <p>End-semester exams make April and May quieter for offline events. Once exams are over, online hackathons and company challenges tend to fill the summer, which suits students who are at home and have time to build.</p>
 <blockquote>Treat these as tendencies, not a timetable. The only dates you can rely on are the ones on the organiser’s official page.</blockquote>
